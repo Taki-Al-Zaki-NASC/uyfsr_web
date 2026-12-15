@@ -30,11 +30,20 @@ export interface ApplicantDossier {
   status: 'Approved' | 'Reviewing' | 'Pending' | 'Rejected'
   email?: string
   phone?: string
-  paymentStatus?: 'paid' | 'waived' | 'pending'
+  paymentStatus?: 'paid' | 'waived' | 'pending' | 'pending_verification' | 'rejected'
   mfsMethod?: string
   mfsTrxId?: string
   mfsPhone?: string
+  paymentAmount?: number
+  paymentAuditHash?: string
+  paymentProofImage?: string
+  mfsVerifiedBy?: string
+  mfsVerifiedAt?: string
   category?: string
+  studentClass?: string
+  segments?: string[]
+  teamName?: string
+  teamMembers?: string
   voucherCode?: string
   referredBy?: string
   mailed?: boolean
@@ -50,6 +59,7 @@ interface ApplicantDetailModalProps {
   onStatusChange: (id: string, status: 'Approved' | 'Reviewing' | 'Pending' | 'Rejected') => void
   onWriteMail: (applicant: ApplicantDossier) => void
   onToggleMailed: (id: string, currentMailed?: boolean) => void
+  onVerifyPayment?: (id: string, action: 'verify' | 'reject') => void
   onDelete?: (id: string) => void
 }
 
@@ -61,6 +71,7 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
   onStatusChange,
   onWriteMail,
   onToggleMailed,
+  onVerifyPayment,
   onDelete
 }) => {
   if (!isOpen || !applicant) return null
@@ -197,11 +208,37 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
                 </div>
                 {applicant.category && (
                   <div>
-                    <div className="text-[11px] text-[#2b2b28]/70 uppercase">Track / Category</div>
+                    <div className="text-[11px] text-[#2b2b28]/70 uppercase">Participant Category</div>
                     <div className="text-[13px] font-medium text-[#0c7866]">{applicant.category}</div>
                   </div>
                 )}
+                {applicant.studentClass && (
+                  <div>
+                    <div className="text-[11px] text-[#2b2b28]/70 uppercase">Specific Class / Level</div>
+                    <div className="text-[13px] font-semibold text-[#111111]">{applicant.studentClass}</div>
+                  </div>
+                )}
               </div>
+
+              {applicant.segments && applicant.segments.length > 0 && (
+                <div className="pt-1">
+                  <div className="text-[11px] text-[#2b2b28]/70 uppercase mb-1">Registered Competition Segments</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {applicant.segments.map((seg) => (
+                      <span key={seg} className="px-2 py-0.5 bg-white border border-[#dcdcd8] text-[12px] text-[#111111] font-medium">
+                        {seg}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(applicant.teamName || applicant.teamMembers) && (
+                <div className="pt-1 text-[12.5px] text-[#2b2b28]">
+                  {applicant.teamName && <div><strong>Team Name:</strong> {applicant.teamName}</div>}
+                  {applicant.teamMembers && <div><strong>Team Members:</strong> {applicant.teamMembers}</div>}
+                </div>
+              )}
 
               <div>
                 <div className="text-[11px] text-[#2b2b28]/70 uppercase mb-1">
@@ -220,49 +257,132 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
               <CreditCard className="w-4 h-4" />
               <span>Financial & Registration Verification</span>
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#fafaf8] p-4 border border-[#ecece9]">
-              <div>
-                <div className="text-[11px] text-[#2b2b28]/70 uppercase">Registration Fee Status</div>
-                <div className="mt-1">
-                  <span
-                    className={`inline-block px-2 py-0.5 text-[11px] font-bold uppercase rounded-xs ${
-                      applicant.paymentStatus === 'paid'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : applicant.paymentStatus === 'waived'
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {applicant.paymentStatus ? applicant.paymentStatus.toUpperCase() : 'PENDING VERIFICATION'}
-                  </span>
+            <div className="bg-[#fafaf8] p-4 border border-[#ecece9] space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <div className="text-[11px] text-[#2b2b28]/70 uppercase">Registration Fee Status</div>
+                  <div className="mt-1">
+                    <span
+                      className={`inline-block px-2 py-0.5 text-[11px] font-bold uppercase rounded-xs ${
+                        applicant.paymentStatus === 'paid'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : applicant.paymentStatus === 'rejected'
+                          ? 'bg-rose-100 text-rose-800'
+                          : applicant.paymentStatus === 'waived'
+                          ? 'bg-blue-100 text-blue-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {applicant.paymentStatus ? applicant.paymentStatus.replace('_', ' ').toUpperCase() : 'PENDING VERIFICATION'}
+                    </span>
+                    {applicant.paymentAmount && (
+                      <span className="ml-2 text-[12px] font-mono font-bold text-[#111111]">
+                        ৳{applicant.paymentAmount}
+                      </span>
+                    )}
+                  </div>
+                  {applicant.mfsVerifiedBy && (
+                    <div className="text-[11px] text-[#2b2b28]/70 mt-1">
+                      By: {applicant.mfsVerifiedBy}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-[#2b2b28]/70 uppercase">MFS Method, Number &amp; TrxID</div>
+                  <div className="text-[13px] text-[#111111] font-mono mt-0.5">
+                    {applicant.mfsTrxId ? (
+                      <div className="space-y-0.5">
+                        <div>
+                          <strong className="text-[#0c7866]">{(applicant.mfsMethod || 'bKash').toUpperCase()}</strong>: {applicant.mfsTrxId}
+                        </div>
+                        {applicant.mfsPhone && (
+                          <div className="text-[11.5px] text-[#2b2b28]/80">Sender: {applicant.mfsPhone}</div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-[#2b2b28]/60 italic font-sans">No TrxID submitted</span>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-[#2b2b28]/70 uppercase">Voucher &amp; Audit Hash</div>
+                  <div className="text-[12.5px] text-[#111111] font-mono mt-0.5 space-y-1">
+                    {applicant.voucherCode ? (
+                      <span className="text-[#0c7866] font-bold bg-[#0c7866]/10 px-2 py-0.5 rounded-xs inline-flex items-center gap-1">
+                        <Ticket className="w-3.5 h-3.5" />
+                        {applicant.voucherCode}
+                      </span>
+                    ) : (
+                      <div className="text-[#2b2b28]/60 italic font-sans">Direct applicant</div>
+                    )}
+                    {applicant.paymentAuditHash && (
+                      <div className="text-[11px] text-[#2b2b28]/70">Hash: {applicant.paymentAuditHash}</div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <div className="text-[11px] text-[#2b2b28]/70 uppercase">MFS Method & Transaction ID</div>
-                <div className="text-[13px] text-[#111111] font-mono mt-0.5">
-                  {applicant.mfsTrxId ? (
-                    <span>
-                      <strong className="text-[#0c7866]">{applicant.mfsMethod || 'bKash'}</strong>: {applicant.mfsTrxId}
-                    </span>
+              {/* Payment Proof Screenshot + Executive Verify/Reject Actions */}
+              <div className="pt-3 border-t border-[#e5e5e0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  {applicant.paymentProofImage ? (
+                    <>
+                      <a
+                        href={applicant.paymentProofImage}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block w-16 h-16 border border-[#dcdcd8] overflow-hidden shrink-0 hover:opacity-90"
+                        title="Click to inspect full screenshot"
+                      >
+                        <img
+                          src={applicant.paymentProofImage}
+                          alt="bKash/Nagad Payment Proof"
+                          className="w-full h-full object-cover"
+                        />
+                      </a>
+                      <div className="text-[12px] text-[#2b2b28]">
+                        <div className="font-semibold text-[#111111]">Payment Proof Screenshot Attached</div>
+                        <a
+                          href={applicant.paymentProofImage}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#0c7866] hover:underline font-medium"
+                        >
+                          Open full-size screenshot ↗
+                        </a>
+                      </div>
+                    </>
                   ) : (
-                    <span className="text-[#2b2b28]/60 italic font-sans">No TrxID submitted</span>
+                    <div className="text-[12px] text-amber-800 italic">
+                      No payment screenshot attached (legacy record).
+                    </div>
                   )}
                 </div>
-              </div>
 
-              <div>
-                <div className="text-[11px] text-[#2b2b28]/70 uppercase">Voucher Code / Referral</div>
-                <div className="text-[13px] text-[#111111] font-mono mt-0.5 flex items-center gap-1">
-                  {applicant.voucherCode ? (
-                    <span className="text-[#0c7866] font-bold bg-[#0c7866]/10 px-2 py-0.5 rounded-xs flex items-center gap-1">
-                      <Ticket className="w-3.5 h-3.5" />
-                      {applicant.voucherCode}
-                    </span>
-                  ) : (
-                    <span className="text-[#2b2b28]/60 italic font-sans">Direct applicant</span>
-                  )}
-                </div>
+                {onVerifyPayment && applicant.mfsTrxId && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    {applicant.paymentStatus !== 'paid' && (
+                      <button
+                        type="button"
+                        onClick={() => onVerifyPayment(applicant.id, 'verify')}
+                        className="px-3 py-1.5 bg-[#0c7866] hover:bg-[#095f51] text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                      >
+                        ✓ Verify Money Received
+                      </button>
+                    )}
+                    {applicant.paymentStatus !== 'rejected' && (
+                      <button
+                        type="button"
+                        onClick={() => onVerifyPayment(applicant.id, 'reject')}
+                        className="px-3 py-1.5 bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 text-[12px] font-medium cursor-pointer transition-colors"
+                      >
+                        Flag Fake TrxID
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

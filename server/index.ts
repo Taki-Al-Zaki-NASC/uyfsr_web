@@ -1201,7 +1201,7 @@ app.post('/api/payments/verify-trx', publicFormLimiter, async (req: Request, res
       valid: true,
       cleanedTrxId: check.trxId,
       normalizedPhone: check.phone,
-      message: `${check.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID ${check.trxId} passed strict format & uniqueness verification.`
+      message: `${check.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID ${check.trxId} format & uniqueness checked. Final confirmation requires screenshot + SMS verification on 01911287501.`
     })
   } catch {
     return res.status(500).json({ valid: false, error: 'Failed to verify transaction ID.' })
@@ -1227,7 +1227,8 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       voucherCode,
       mfsMethod,
       mfsPhone,
-      mfsTrxId
+      mfsTrxId,
+      paymentProofImage
     } = req.body
 
     if (!name || !email) {
@@ -1256,6 +1257,12 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     const mfsCheck = validateMfsPaymentServer(mfsMethod, mfsPhone || sanitizedPhone, mfsTrxId)
     if (!mfsCheck.valid) {
       return res.status(400).json({ error: mfsCheck.error })
+    }
+
+    if (!paymentProofImage || typeof paymentProofImage !== 'string' || !isSafeImageSource(paymentProofImage)) {
+      return res.status(400).json({
+        error: 'Payment proof screenshot is required. Please upload your bKash/Nagad Send Money confirmation screenshot.'
+      })
     }
 
     const cleanProgram = (program || 'National Youth Innovation Summit 2027').trim().slice(0, 150)
@@ -1354,6 +1361,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       mfsTrxId: mfsCheck.trxId,
       paymentAmount,
       paymentAuditHash,
+      paymentProofImage: paymentProofImage.trim(),
       status: 'submitted',
       paymentStatus: 'pending_verification',
       createdAt: new Date().toISOString(),

@@ -35,6 +35,7 @@ export interface ApplicationRecord {
   mfsTrxId?: string
   paymentAmount?: number
   paymentAuditHash?: string
+  paymentProofImage?: string
   mfsVerifiedBy?: string
   mfsVerifiedAt?: string
   paymentNote?: string
@@ -278,6 +279,7 @@ export async function apiRegisterStudent(payload: {
   mfsMethod?: string
   mfsPhone?: string
   mfsTrxId?: string
+  paymentProofImage?: string
 }) {
   const res = await fetch(`${BASE_URL}/register`, {
     method: 'POST',

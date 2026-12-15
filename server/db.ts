@@ -51,6 +51,7 @@ export interface Application {
   mfsTrxId?: string
   paymentAmount?: number
   paymentAuditHash?: string
+  paymentProofImage?: string
   mfsVerifiedBy?: string
   mfsVerifiedAt?: string
   paymentNote?: string

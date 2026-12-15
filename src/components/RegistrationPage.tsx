@@ -14,13 +14,16 @@ import {
   User,
   Phone,
   Mail,
-  AlertTriangle
+  AlertTriangle,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react'
 import { sounds } from '../lib/audio'
 import confetti from 'canvas-confetti'
 import { toast } from 'sonner'
 import { apiRegisterStudent, apiVerifyVoucher, apiVerifyPaymentTrx } from '../lib/api'
 import { isValidBdPhone, isValidEmail, isValidName, isValidTrxId } from '../lib/validation'
+import { compressImageFile } from '../lib/imageUtils'
 import { NYIS_2027_EVENT } from '../data/nyis2027'
 
 interface RegistrationPageProps {
@@ -49,6 +52,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
   const [mfsMethod, setMfsMethod] = useState<'bkash' | 'nagad'>('bkash')
   const [mfsPhone, setMfsPhone] = useState('')
   const [mfsTrxId, setMfsTrxId] = useState('')
+  const [paymentProofImage, setPaymentProofImage] = useState<string>('')
   const [trxPreCheck, setTrxPreCheck] = useState<{ status: 'idle' | 'checking' | 'valid' | 'error'; message?: string }>({ status: 'idle' })
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [voucherApplied, setVoucherApplied] = useState<{
@@ -72,6 +76,20 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     setSelectedSegments((prev) =>
       prev.includes(title) ? prev.filter((item) => item !== title) : [...prev, title]
     )
+  }
+
+  const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      const compressed = await compressImageFile(file, { maxWidth: 900, maxHeight: 1200, quality: 0.78 })
+      setPaymentProofImage(compressed)
+      setPaymentError(null)
+      sounds.playSuccess()
+      toast.success('Payment screenshot attached as transfer proof.')
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not process screenshot image.')
+    }
   }
 
   const handleVerifyTrxLive = async () => {
@@ -219,6 +237,14 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       return
     }
 
+    if (!paymentProofImage) {
+      sounds.playClick()
+      const msg = 'Please upload your bKash/Nagad Send Money confirmation screenshot as proof of payment.'
+      setPaymentError(msg)
+      toast.error(msg)
+      return
+    }
+
     setIsSubmitting(true)
     const effectivePhone = phoneCheck.normalized
     const effectiveTrxId = trxCheck.cleaned
@@ -256,7 +282,8 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         voucherCode: voucherApplied ? voucherApplied.code : undefined,
         mfsMethod,
         mfsPhone: effectivePhone,
-        mfsTrxId: effectiveTrxId
+        mfsTrxId: effectiveTrxId,
+        paymentProofImage
       })
 
       setServerTrackingId(res.trackingId)
@@ -921,7 +948,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                         disabled={trxPreCheck.status === 'checking' || !mfsTrxId}
                         className="px-4 py-2.5 bg-[#111111] hover:bg-[#0c7866] text-white text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                       >
-                        {trxPreCheck.status === 'checking' ? 'Checking...' : 'Verify TrxID'}
+                        {trxPreCheck.status === 'checking' ? 'Checking...' : 'Check TrxID'}
                       </button>
                     </div>
                     {mfsTrxId && !isValidTrxId(mfsTrxId, mfsMethod).valid && (
@@ -948,8 +975,49 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                     )}
                   </div>
 
+                  {/* Mandatory Payment Screenshot Proof Upload */}
+                  <div>
+                    <label className="text-[14px] font-medium text-[#111111] flex items-center gap-1.5 mb-1.5">
+                      <span>{mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} Payment Screenshot Proof</span>
+                      <span className="text-red-600 font-bold">* (Mandatory)</span>
+                    </label>
+                    <div className={`p-3.5 border ${paymentProofImage ? 'border-[#0c7866] bg-[#0c7866]/5' : 'border-dashed border-[#c8c8c2] bg-[#f7f7f5]'} flex items-center justify-between gap-3`}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        {paymentProofImage ? (
+                          <img
+                            src={paymentProofImage}
+                            alt="Payment proof"
+                            className="w-12 h-12 object-cover border border-[#dcdcd8] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-white border border-[#dcdcd8] flex items-center justify-center shrink-0 text-[#2b2b28]/50">
+                            <ImageIcon className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium text-[#111111] truncate">
+                            {paymentProofImage ? '✓ Screenshot attached for verification' : 'Upload Send Money / SMS Screenshot'}
+                          </div>
+                          <div className="text-[11.5px] text-[#2b2b28]/70">
+                            Council verifies this screenshot against incoming SMS on 01911287501
+                          </div>
+                        </div>
+                      </div>
+                      <label className="px-3.5 py-2 bg-white hover:bg-[#111111] hover:text-white border border-[#111111] text-[#111111] text-[12px] font-medium cursor-pointer transition-colors shrink-0 inline-flex items-center gap-1.5">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{paymentProofImage ? 'Change' : 'Upload'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleProofUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
                   <div className="p-3 bg-[#ecece9] text-[12px] text-[#2b2b28] leading-relaxed border-l-2 border-[#0c7866]">
-                    <strong>Mandatory Payment Instruction:</strong> After sending money via bKash or Nagad, enter the Transaction ID (TrxID) received in your SMS or app. TrxID is strictly required for secretariat cross-verification.
+                    <strong>Honest Verification Notice:</strong> Because <strong>01911287501</strong> is a Personal bKash/Nagad wallet, “Check TrxID” only verifies format &amp; prevents duplicate reuse. Your seat is officially confirmed once our Executive Council cross-checks your uploaded screenshot and incoming SMS.
                   </div>
 
                   <div className="flex gap-3 pt-2">

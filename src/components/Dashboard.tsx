@@ -22,7 +22,8 @@ import {
   X,
   Trash2,
   Edit3,
-  Globe
+  Globe,
+  Download
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { sounds } from '../lib/audio'
@@ -43,6 +44,7 @@ import {
   apiDeleteMessage,
   apiGetApplications,
   apiUpdateApplicationStatus,
+  apiExecutiveVerifyPayment,
   apiGetVouchers,
   apiGetMeetings,
   apiSendApplicantEmail,
@@ -279,11 +281,20 @@ interface Applicant {
   status: ApplicantStatus
   email?: string
   phone?: string
-  paymentStatus?: 'paid' | 'waived' | 'pending'
+  paymentStatus?: 'paid' | 'waived' | 'pending' | 'pending_verification' | 'rejected'
   mfsMethod?: string
   mfsTrxId?: string
   mfsPhone?: string
+  paymentAmount?: number
+  paymentAuditHash?: string
+  paymentProofImage?: string
+  mfsVerifiedBy?: string
+  mfsVerifiedAt?: string
   category?: string
+  studentClass?: string
+  segments?: string[]
+  teamName?: string
+  teamMembers?: string
   voucherCode?: string
   referredBy?: string
   mailed?: boolean
@@ -597,6 +608,119 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [searchQuery, setSearchQuery] = useState('')
   const [programFilter, setProgramFilter] = useState('All')
 
+  const handleVerifyPayment = async (id: string, action: 'verify' | 'reject') => {
+    try {
+      const res = await apiExecutiveVerifyPayment(id, action, undefined, currentProfile.name)
+      const nextPaymentStatus = res.application?.paymentStatus || (action === 'verify' ? 'paid' : 'rejected')
+      const nextAppStatus: ApplicantStatus = action === 'verify' ? 'Reviewing' : 'Rejected'
+
+      setApplicants((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                paymentStatus: nextPaymentStatus,
+                status: a.status === 'Approved' ? 'Approved' : nextAppStatus,
+                mfsVerifiedBy: currentProfile.name,
+                mfsVerifiedAt: new Date().toISOString()
+              }
+            : a
+        )
+      )
+      setSelectedApplicantForDetail((prev) =>
+        prev && prev.id === id
+          ? {
+              ...prev,
+              paymentStatus: nextPaymentStatus,
+              status: prev.status === 'Approved' ? 'Approved' : nextAppStatus,
+              mfsVerifiedBy: currentProfile.name,
+              mfsVerifiedAt: new Date().toISOString()
+            }
+          : prev
+      )
+      sounds.playSuccess()
+      toast.success(res.message)
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to verify payment.')
+    }
+  }
+
+  const handleExportApplicantsCsv = () => {
+    if (filteredApplicants.length === 0) {
+      toast.error('No participant records to export.')
+      return
+    }
+    sounds.playClick()
+    const escapeCsv = (val: unknown) => {
+      const str = val === undefined || val === null ? '' : String(val)
+      return `"${str.replace(/"/g, '""')}"`
+    }
+    const headers = [
+      'Tracking ID',
+      'Submitted Date',
+      'Participant Name',
+      'Email',
+      'Phone',
+      'Institution',
+      'Program',
+      'Category',
+      'Specific Class',
+      'Selected Segments',
+      'Team Name',
+      'Team Members',
+      'MFS Method',
+      'Sender Number',
+      'Transaction ID (TrxID)',
+      'Amount (BDT)',
+      'Payment Status',
+      'Verified By',
+      'Audit Hash',
+      'Voucher Code',
+      'Referred By',
+      'Enrolment Status',
+      'Mailed'
+    ]
+    const rows = filteredApplicants.map((a) => [
+      a.id,
+      a.date,
+      a.name,
+      a.email || '',
+      a.phone || a.mfsPhone || '',
+      a.institution,
+      a.program,
+      a.category || '',
+      a.studentClass || '',
+      Array.isArray(a.segments) ? a.segments.join(' | ') : '',
+      a.teamName || '',
+      a.teamMembers || '',
+      a.mfsMethod || '',
+      a.mfsPhone || '',
+      a.mfsTrxId || '',
+      a.paymentAmount ?? '',
+      a.paymentStatus || 'pending_verification',
+      a.mfsVerifiedBy || '',
+      a.paymentAuditHash || '',
+      a.voucherCode || '',
+      a.referredBy || '',
+      a.status,
+      a.mailed ? 'Yes' : 'No'
+    ])
+    const csvContent =
+      '\uFEFF' +
+      [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\r\n')
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `uyfsr-participants-${new Date().toISOString().slice(0, 10)}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    sounds.playSuccess()
+    toast.success(`Exported ${filteredApplicants.length} participant record(s) to CSV!`)
+  }
+
   // Fetch real applications from central backend server
   const fetchBackendData = useCallback(async () => {
     setLoadingApplicants(true)
@@ -645,6 +769,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
             paymentStatus: app.paymentStatus,
             mfsMethod: app.mfsMethod,
             mfsTrxId: app.mfsTrxId,
+            mfsPhone: app.mfsPhone,
+            paymentAmount: app.paymentAmount,
+            paymentAuditHash: app.paymentAuditHash,
+            paymentProofImage: app.paymentProofImage,
+            mfsVerifiedBy: app.mfsVerifiedBy,
+            mfsVerifiedAt: app.mfsVerifiedAt,
+            category: app.category || app.participantCategory,
+            studentClass: app.studentClass,
+            segments: app.segments,
+            teamName: app.teamName,
+            teamMembers: app.teamMembers,
+            voucherCode: app.voucherCode,
+            referredBy: app.referredBy,
             mailed: Boolean(app.mailed),
             mailedAt: app.mailedAt,
             mailedBy: app.mailedBy
@@ -2641,17 +2778,24 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                   <span>{loadingApplicants ? 'Syncing...' : 'Refresh'}</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={handleExportApplicantsCsv}
+                  className="px-3 py-2 bg-[#0c7866] hover:bg-[#095f51] text-white text-[13px] font-medium flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors shadow-2xs"
+                  title="Download all participant records as CSV"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export CSV ({filteredApplicants.length})</span>
+                </button>
+
                 <select
                   value={programFilter}
                   onChange={(e) => setProgramFilter(e.target.value)}
                   className="px-3 py-2 bg-white border border-[#ecece9] text-[13px] text-[#111111] focus:border-[#111111] outline-none cursor-pointer"
                 >
                   <option value="All">All Programs</option>
+                  <option value="National Youth Innovation Summit 2027">National Youth Innovation Summit 2027</option>
                   <option value="National Science Eclipse 2026">National Science Eclipse 2026</option>
-                  <option value="Junior Talent Award: Season 1">Junior Talent Award: Season 1</option>
-                  <option value="Junior Startup Challenge: Season 1">Junior Startup Challenge: Season 1</option>
-                  <option value="1st National Journalism Carnival">1st National Journalism Carnival</option>
-                  <option value="Scientific Research Methodology Sessions">Scientific Research Methodology Sessions</option>
                 </select>
 
                 <div className="w-full sm:w-64 relative">
@@ -3084,6 +3228,7 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
             handleOpenEmailComposer(app)
           }}
           onToggleMailed={(id, curr) => handleToggleMailed(id, curr)}
+          onVerifyPayment={handleVerifyPayment}
           onDelete={(id) => handleDeleteApplicant(id, selectedApplicantForDetail?.name)}
         />
       )}
