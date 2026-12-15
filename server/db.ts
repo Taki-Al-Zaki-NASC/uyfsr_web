@@ -2,11 +2,14 @@ import fs from 'fs/promises'
 import path from 'path'
 import os from 'os'
 import { fileURLToPath } from 'url'
+import { get as blobGet, put as blobPut } from '@vercel/blob'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const SEED_FILE = path.join(__dirname, 'data', 'db.json')
 const DB_FILE = process.env.VERCEL ? path.join(os.tmpdir(), 'uyfsr_db.json') : SEED_FILE
+const BLOB_DB_PATH = 'uyfsr_db.json'
+const useVercelBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN)
 
 export interface Executive {
   id: string
@@ -730,8 +733,105 @@ class JsonDatabase {
   private cache: DatabaseSchema | null = null
   private writePromise: Promise<void> | null = null
   private pendingWrite = false
+  private lastBlobSyncAt = 0
+  private lastBlobEtag: string | undefined = undefined
+
+  private normalizeCache(): boolean {
+    let changed = false
+    if (this.cache && Array.isArray(this.cache.executives)) {
+      for (const seedExec of initialSeed.executives) {
+        const existing = this.cache.executives.find((e) => e.id === seedExec.id)
+        if (existing) {
+          if (!existing.status) {
+            existing.status = 'active'
+            changed = true
+          }
+          if (seedExec.email && !existing.email) {
+            existing.email = seedExec.email
+            changed = true
+          }
+          if (seedExec.phone && !existing.phone) {
+            existing.phone = seedExec.phone
+            changed = true
+          }
+          if (seedExec.accessPin && !existing.accessPin) {
+            existing.accessPin = seedExec.accessPin
+            changed = true
+          }
+          if (seedExec.password && !existing.password) {
+            existing.password = seedExec.password
+            changed = true
+          }
+        } else {
+          this.cache.executives.push({ ...seedExec, status: 'active' })
+          changed = true
+        }
+      }
+      if (!this.cache.siteContent) {
+        this.cache.siteContent = structuredClone(defaultSiteContent)
+        changed = true
+      } else if (Array.isArray(this.cache.siteContent.events)) {
+        const legacyIds = new Set([
+          'eclipse-2026',
+          'junior-talent-season-1',
+          'junior-startup-season-1',
+          'journalism-carnival-2025'
+        ])
+        const beforeLen = this.cache.siteContent.events.length
+        this.cache.siteContent.events = this.cache.siteContent.events.filter((ev) => !legacyIds.has(ev.id))
+        if (this.cache.siteContent.events.length !== beforeLen) {
+          changed = true
+        }
+        const hasNyis = this.cache.siteContent.events.some((ev) => ev.id === 'nyis-2027')
+        if (!hasNyis) {
+          this.cache.siteContent.events.unshift(structuredClone(defaultSiteContent.events[0]))
+          changed = true
+        }
+      }
+    }
+    return changed
+  }
+
+  private async syncFromBlob(force = false): Promise<boolean> {
+    if (!useVercelBlob()) return false
+    const now = Date.now()
+    if (!force && this.cache && now - this.lastBlobSyncAt < 1200) {
+      return true
+    }
+    try {
+      const result = await blobGet(BLOB_DB_PATH, {
+        access: 'private',
+        useCache: false,
+        ...(this.cache && this.lastBlobEtag ? { ifNoneMatch: this.lastBlobEtag } : {})
+      })
+      if (!result) return false
+      if (result.statusCode === 304) {
+        this.lastBlobSyncAt = Date.now()
+        return true
+      }
+      if (result.statusCode === 200 && result.stream) {
+        const text = await new Response(result.stream).text()
+        this.cache = JSON.parse(text)
+        this.lastBlobEtag = result.blob.etag
+        this.lastBlobSyncAt = Date.now()
+        const changed = this.normalizeCache()
+        if (changed) {
+          await this.persist().catch(() => {})
+        }
+        return true
+      }
+    } catch {
+      // Blob not yet created or transiently unreachable; fall through to local/seed initialization
+    }
+    return false
+  }
 
   async init(): Promise<void> {
+    if (useVercelBlob()) {
+      const loaded = await this.syncFromBlob(true)
+      if (loaded && this.cache) return
+    }
+
     try {
       if (process.env.VERCEL) {
         try {
@@ -748,65 +848,23 @@ class JsonDatabase {
 
       const data = await fs.readFile(DB_FILE, 'utf-8')
       this.cache = JSON.parse(data)
-      // Synchronize missing executive council seed attributes (never overwrite user-edited fields)
-      if (this.cache && Array.isArray(this.cache.executives)) {
-        let changed = false
-        for (const seedExec of initialSeed.executives) {
-          const existing = this.cache.executives.find((e) => e.id === seedExec.id)
-          if (existing) {
-            if (!existing.status) {
-              existing.status = 'active'
-              changed = true
-            }
-            if (seedExec.email && !existing.email) {
-              existing.email = seedExec.email
-              changed = true
-            }
-            if (seedExec.phone && !existing.phone) {
-              existing.phone = seedExec.phone
-              changed = true
-            }
-            if (seedExec.accessPin && !existing.accessPin) {
-              existing.accessPin = seedExec.accessPin
-              changed = true
-            }
-            if (seedExec.password && !existing.password) {
-              existing.password = seedExec.password
-              changed = true
-            }
-          } else {
-            this.cache.executives.push({ ...seedExec, status: 'active' })
-            changed = true
-          }
-        }
-        if (!this.cache.siteContent) {
-          this.cache.siteContent = structuredClone(defaultSiteContent)
-          changed = true
-        } else if (Array.isArray(this.cache.siteContent.events)) {
-          const legacyIds = new Set([
-            'eclipse-2026',
-            'junior-talent-season-1',
-            'junior-startup-season-1',
-            'journalism-carnival-2025'
-          ])
-          const beforeLen = this.cache.siteContent.events.length
-          this.cache.siteContent.events = this.cache.siteContent.events.filter((ev) => !legacyIds.has(ev.id))
-          if (this.cache.siteContent.events.length !== beforeLen) {
-            changed = true
-          }
-          const hasNyis = this.cache.siteContent.events.some((ev) => ev.id === 'nyis-2027')
-          if (!hasNyis) {
-            this.cache.siteContent.events.unshift(structuredClone(defaultSiteContent.events[0]))
-            changed = true
-          }
-        }
-        if (changed) {
-          await this.persist().catch(() => {})
-        }
+      const changed = this.normalizeCache()
+      if (changed || useVercelBlob()) {
+        await this.persist().catch(() => {})
       }
     } catch {
       this.cache = { ...initialSeed, siteContent: structuredClone(defaultSiteContent) }
       await this.persist().catch(() => {})
+    }
+  }
+
+  private async ensureFresh(forceRemote = false): Promise<void> {
+    if (!this.cache) {
+      await this.init()
+      return
+    }
+    if (useVercelBlob()) {
+      await this.syncFromBlob(forceRemote)
     }
   }
 
@@ -821,10 +879,21 @@ class JsonDatabase {
       try {
         do {
           this.pendingWrite = false
-          await fs.writeFile(DB_FILE, JSON.stringify(this.cache, null, 2), 'utf-8')
+          const payload = JSON.stringify(this.cache, null, 2)
+          if (useVercelBlob()) {
+            const putRes = await blobPut(BLOB_DB_PATH, payload, {
+              access: 'private',
+              addRandomSuffix: false,
+              allowOverwrite: true,
+              contentType: 'application/json'
+            })
+            this.lastBlobEtag = (putRes as any)?.etag || undefined
+            this.lastBlobSyncAt = Date.now()
+          }
+          await fs.writeFile(DB_FILE, payload, 'utf-8').catch(() => {})
         } while (this.pendingWrite)
       } catch (err) {
-        // In serverless environments (Vercel Lambda), file writes to /var/task may be read-only.
+        console.error('[DB PERSIST ERROR]', err)
       } finally {
         this.writePromise = null
       }
@@ -834,12 +903,12 @@ class JsonDatabase {
   }
 
   async get<K extends keyof DatabaseSchema>(table: K): Promise<DatabaseSchema[K]> {
-    if (!this.cache) await this.init()
+    await this.ensureFresh(false)
     return this.cache![table]
   }
 
   async getSiteContent(): Promise<SiteContent> {
-    if (!this.cache) await this.init()
+    await this.ensureFresh(false)
     if (!this.cache!.siteContent) {
       this.cache!.siteContent = structuredClone(defaultSiteContent)
     }
@@ -847,7 +916,7 @@ class JsonDatabase {
   }
 
   async setSiteContent(content: SiteContent): Promise<void> {
-    if (!this.cache) await this.init()
+    await this.ensureFresh(true)
     this.cache!.siteContent = content
     await this.persist()
   }
@@ -856,7 +925,7 @@ class JsonDatabase {
     table: K,
     item: DatabaseSchema[K][number]
   ): Promise<void> {
-    if (!this.cache) await this.init()
+    await this.ensureFresh(true)
     ;(this.cache![table] as any[]).push(item)
     await this.persist()
   }
@@ -866,7 +935,7 @@ class JsonDatabase {
     predicate: (item: DatabaseSchema[K][number]) => boolean,
     updater: (item: DatabaseSchema[K][number]) => void
   ): Promise<boolean> {
-    if (!this.cache) await this.init()
+    await this.ensureFresh(true)
     const list = this.cache![table] as any[]
     const target = list.find(predicate)
     if (!target) return false
@@ -876,7 +945,7 @@ class JsonDatabase {
   }
 
   async set<K extends keyof DatabaseSchema>(table: K, data: DatabaseSchema[K]): Promise<void> {
-    if (!this.cache) await this.init()
+    await this.ensureFresh(true)
     this.cache![table] = data
     await this.persist()
   }
@@ -885,7 +954,7 @@ class JsonDatabase {
     table: K,
     predicate: (item: DatabaseSchema[K][number]) => boolean
   ): Promise<boolean> {
-    if (!this.cache) await this.init()
+    await this.ensureFresh(true)
     const list = this.cache![table] as any[]
     const initialLen = list.length
     const remaining = list.filter((item) => !predicate(item))

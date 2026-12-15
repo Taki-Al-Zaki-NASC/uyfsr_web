@@ -357,12 +357,7 @@ export async function apiGetApplications(officerName?: string) {
     if (res.ok) {
       const data = await res.json()
       const serverList = (data.applications || []) as ApplicationRecord[]
-      const map = new Map<string, ApplicationRecord>()
-      for (const item of [...serverList, ...localList]) {
-        const key = item.trackingId || item.id
-        if (!map.has(key)) map.set(key, item)
-      }
-      return Array.from(map.values()).sort(
+      return serverList.sort(
         (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
       )
     }

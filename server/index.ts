@@ -1538,8 +1538,14 @@ app.get('/api/applications', async (req: Request, res: Response) => {
   }
   const apps = await db.get('applications')
   const uniqueMap = new Map<string, Application>()
-  for (const a of [...globalApplications, ...apps]) {
-    if (!uniqueMap.has(a.id)) uniqueMap.set(a.id, a)
+  // Authoritative persistent DB records take priority over in-memory fallback
+  for (const a of apps) {
+    uniqueMap.set(a.id, a)
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    for (const a of globalApplications) {
+      if (!uniqueMap.has(a.id)) uniqueMap.set(a.id, a)
+    }
   }
   const sorted = Array.from(uniqueMap.values()).sort(
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
@@ -1562,9 +1568,22 @@ app.post('/api/applications/:id/verify-payment', async (req: Request, res: Respo
     }
 
     const rawId = decodeURIComponent(id).trim()
+    const rawLower = rawId.toLowerCase()
     const apps = await db.get('applications')
-    const appIndex = apps.findIndex((a) => a.id === rawId || a.trackingId === rawId)
-    const gIndex = globalApplications.findIndex((a) => a.id === rawId || a.trackingId === rawId)
+    const appIndex = apps.findIndex(
+      (a) =>
+        a.id === rawId ||
+        a.trackingId === rawId ||
+        a.id?.toLowerCase() === rawLower ||
+        a.trackingId?.toLowerCase() === rawLower
+    )
+    const gIndex = globalApplications.findIndex(
+      (a) =>
+        a.id === rawId ||
+        a.trackingId === rawId ||
+        a.id?.toLowerCase() === rawLower ||
+        a.trackingId?.toLowerCase() === rawLower
+    )
 
     if (appIndex === -1 && gIndex === -1) {
       return res.status(404).json({ error: 'Application not found in registry.' })
@@ -1708,8 +1727,18 @@ app.post('/api/applications/:id/send-email', async (req: Request, res: Response)
       return res.status(400).json({ error: 'Subject and email message content are required.' })
     }
 
+    const rawId = decodeURIComponent(id).trim()
+    const rawLower = rawId.toLowerCase()
     const apps = await db.get('applications')
-    const appIndex = apps.findIndex((a) => a.id === id || a.trackingId === id)
+    const appIndex = apps.findIndex(
+      (a) =>
+        a.id === id ||
+        a.trackingId === id ||
+        a.id === rawId ||
+        a.trackingId === rawId ||
+        a.id?.toLowerCase() === rawLower ||
+        a.trackingId?.toLowerCase() === rawLower
+    )
     if (appIndex === -1) {
       return res.status(404).json({ error: 'Applicant record not found in registry.' })
     }
@@ -1792,8 +1821,18 @@ app.post('/api/applications/:id/toggle-mailed', async (req: Request, res: Respon
     const { id } = req.params
     const { mailed } = req.body
 
+    const rawId = decodeURIComponent(id).trim()
+    const rawLower = rawId.toLowerCase()
     const apps = await db.get('applications')
-    const appIndex = apps.findIndex((a) => a.id === id || a.trackingId === id)
+    const appIndex = apps.findIndex(
+      (a) =>
+        a.id === id ||
+        a.trackingId === id ||
+        a.id === rawId ||
+        a.trackingId === rawId ||
+        a.id?.toLowerCase() === rawLower ||
+        a.trackingId?.toLowerCase() === rawLower
+    )
     if (appIndex === -1) {
       return res.status(404).json({ error: 'Applicant not found.' })
     }
@@ -2299,8 +2338,21 @@ app.delete('/api/applications/:id', async (req: Request, res: Response) => {
 
     const { id } = req.params
     const rawId = decodeURIComponent(id).trim()
-    const deleted = await db.delete('applications', (a) => a.id === id || a.trackingId === id || a.id === rawId || a.trackingId === rawId)
-    if (!deleted) {
+    const rawLower = rawId.toLowerCase()
+    const matchesTarget = (a: Application) =>
+      a.id === id ||
+      a.trackingId === id ||
+      a.id === rawId ||
+      a.trackingId === rawId ||
+      a.id?.toLowerCase() === rawLower ||
+      a.trackingId?.toLowerCase() === rawLower
+
+    const deleted = await db.delete('applications', matchesTarget)
+    const gIdx = globalApplications.findIndex(matchesTarget)
+    if (gIdx !== -1) {
+      globalApplications.splice(gIdx, 1)
+    }
+    if (!deleted && gIdx === -1) {
       return res.status(404).json({ error: 'Applicant record not found in registry.' })
     }
 
