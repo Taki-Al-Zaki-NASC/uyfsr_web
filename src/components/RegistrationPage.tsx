@@ -315,7 +315,9 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
           </div>
 
           <div className="flex items-center gap-2.5">
-            <img src="/favicon.svg" alt="UYFSR" className="w-7 h-7 object-contain rounded-xs shrink-0" />
+            <div className="w-7 h-7 bg-[#0c7866] text-white font-serif font-bold text-[15px] flex items-center justify-center rounded-xs shrink-0">
+              U
+            </div>
             <div className="text-left leading-tight">
               <div className="font-serif font-bold text-[15px] text-[#111111]">UYFSR</div>
               <div className="text-[10.5px] text-[#064e43] uppercase font-semibold tracking-wider">Official Enrolment</div>
@@ -586,7 +588,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                         <div className="flex items-center justify-between gap-2">
                           <div>
                             <div className="text-[12.5px] font-bold text-[#111111]">
-                              Team Roster (Mandatory for Team Segments) *
+                              Team *
                             </div>
                             <div className="text-[11px] text-[#2b2b28]/80">
                               Enter your Team Name and the full name of every teammate. Add more rows if your team has multiple members.
