@@ -131,10 +131,10 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
   }
 
   const handleCopyNumber = () => {
-    navigator.clipboard.writeText('01911287501')
+    navigator.clipboard.writeText('01969510239')
     sounds.playSuccess()
     setCopiedNumber(true)
-    toast.success('bKash Personal Number 01911287501 copied to clipboard!')
+    toast.success('bKash Personal Number 01969510239 copied to clipboard!')
     setTimeout(() => setCopiedNumber(false), 2000)
   }
 
@@ -526,7 +526,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                     <div className="space-y-2 leading-relaxed">
                       <div>
                         <strong>1. bKash Personal Number:</strong>{' '}
-                        <code className="bg-white px-2 py-0.5 font-bold text-[#111111] ">01911287501</code>
+                        <code className="bg-white px-2 py-0.5 font-bold text-[#111111] ">01969510239</code>
                       </div>
                       <div className="text-[12px] text-[#064e43] font-medium">
                         (Send Money — Personal Account, Not Merchant)
@@ -945,7 +945,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                     <div className="text-left sm:text-right text-[13px] text-[#2b2b28]">
                       <div>Beneficiary: UYFSR Council</div>
                       <div className="flex items-center sm:justify-end gap-1.5 mt-0.5">
-                        <span className="text-[13px] font-bold text-[#064e43]">01911287501</span>
+                        <span className="text-[13px] font-bold text-[#064e43]">01969510239</span>
                         <button
                           type="button"
                           onClick={handleCopyNumber}
@@ -976,7 +976,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                       >
                         <div>
                           <div className="font-bold text-[#D12053] text-[15px]">bKash Personal</div>
-                          <div className="text-[12px] text-[#2b2b28] ">01911287501</div>
+                          <div className="text-[12px] text-[#2b2b28] ">01969510239</div>
                           <div className="text-[11px] text-[#0c7866] font-medium">Send Money (Personal)</div>
                         </div>
                         <span className={`w-3.5 h-3.5 rounded-full border ${mfsMethod === 'bkash' ? 'border-[#D12053] bg-[#D12053]' : 'border-gray-300'}`} />
@@ -993,7 +993,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                       >
                         <div>
                           <div className="font-bold text-[#F7941D] text-[15px]">Nagad Personal</div>
-                          <div className="text-[12px] text-[#2b2b28] ">01911287501</div>
+                          <div className="text-[12px] text-[#2b2b28] ">01969510239</div>
                           <div className="text-[11px] text-[#0c7866] font-medium">Send Money (Personal)</div>
                         </div>
                         <span className={`w-3.5 h-3.5 rounded-full border ${mfsMethod === 'nagad' ? 'border-[#F7941D] bg-[#F7941D]' : 'border-gray-300'}`} />
@@ -1131,7 +1131,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                             {paymentProofImage ? '✓ Screenshot attached for verification' : 'Upload Send Money / SMS Screenshot'}
                           </div>
                           <div className="text-[11.5px] text-[#2b2b28]/70">
-                            Council verifies this screenshot against incoming SMS on 01911287501
+                            Council verifies this screenshot against incoming SMS on 01969510239
                           </div>
                         </div>
                       </div>
@@ -1149,7 +1149,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                   </div>
 
                   <div className="p-3 bg-[#ecece9] text-[12px] text-[#2b2b28] leading-relaxed border-l-2 border-[#0c7866]">
-                    <strong>Honest Verification Notice:</strong> Because <strong>01911287501</strong> is a Personal bKash/Nagad wallet, “Check TrxID” only verifies format &amp; prevents duplicate reuse. Your seat is officially confirmed once our Executive Council cross-checks your uploaded screenshot and incoming SMS.
+                    <strong>Honest Verification Notice:</strong> Because <strong>01969510239</strong> is a Personal bKash/Nagad wallet, “Check TrxID” only verifies format &amp; prevents duplicate reuse. Your seat is officially confirmed once our Executive Council cross-checks your uploaded screenshot and incoming SMS.
                   </div>
 
                   <div className="flex gap-3 pt-2">

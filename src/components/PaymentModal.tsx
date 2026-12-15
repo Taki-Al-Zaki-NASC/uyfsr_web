@@ -38,10 +38,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   } | null>(null)
 
   const handleCopyNumber = () => {
-    navigator.clipboard.writeText('01911287501')
+    navigator.clipboard.writeText('01969510239')
     sounds.playSuccess()
     setCopiedNumber(true)
-    toast.success('bKash Personal Number 01911287501 copied to clipboard!')
+    toast.success('bKash Personal Number 01969510239 copied to clipboard!')
     setTimeout(() => setCopiedNumber(false), 2000)
   }
 
@@ -212,7 +212,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 </label>
                 <div className="flex items-center gap-1.5">
                   <span className="text-[12px] text-[#064e43] font-bold">
-                    01911287501
+                    01969510239
                   </span>
                   <button
                     type="button"
@@ -238,7 +238,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 >
                   <div>
                     <div className="font-bold text-[#D12053] text-[15px] tracking-tight">bKash Personal</div>
-                    <div className="text-[12px] text-[#2b2b28] ">01911287501</div>
+                    <div className="text-[12px] text-[#2b2b28] ">01969510239</div>
                     <div className="text-[11px] text-[#0c7866] font-medium">Send Money (Personal)</div>
                   </div>
                   <span className={`w-3.5 h-3.5 rounded-full border ${method === 'bkash' ? 'border-[#D12053] bg-[#D12053]' : 'border-gray-300'}`} />
@@ -256,7 +256,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 >
                   <div>
                     <div className="font-bold text-[#F7941D] text-[15px] tracking-tight">Nagad Personal</div>
-                    <div className="text-[12px] text-[#2b2b28] ">01911287501</div>
+                    <div className="text-[12px] text-[#2b2b28] ">01969510239</div>
                     <div className="text-[11px] text-[#0c7866] font-medium">Send Money (Personal)</div>
                   </div>
                   <span className={`w-3.5 h-3.5 rounded-full border ${method === 'nagad' ? 'border-[#F7941D] bg-[#F7941D]' : 'border-gray-300'}`} />
@@ -351,7 +351,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             {/* Payment Guide Note */}
             <div className="p-3 bg-[#ecece9] text-[12px] text-[#2b2b28] leading-relaxed border-l-2 border-[#0c7866] space-y-1">
-              <div><strong>Personal Send Money Instructions:</strong> Please send money to our official personal bKash/Nagad number <strong>01911287501</strong> using ‘Send Money’.</div>
+              <div><strong>Personal Send Money Instructions:</strong> Please send money to our official personal bKash/Nagad number <strong>01969510239</strong> using ‘Send Money’.</div>
               <div className="text-[11px] text-[#2b2b28]/80">Enter your name as reference. After sending, enter your sender mobile number and the received <strong>TrxID (Required)</strong> below to confirm. Verification will be handled by the Secretariat.</div>
             </div>
 

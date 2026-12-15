@@ -257,7 +257,7 @@ const executiveTeam: ExecutiveProfile[] = [
     title: 'Secretary of Technology',
     department: 'Technology & Digital Systems',
     email: 'ktahan629@gmail.com',
-    phone: '+880 1911-287501',
+    phone: '+880 1969-510239',
     dob: '10/15/2009',
     image: '/images/executives/taki-al-zaki-secretary-of-technology.jpg',
     issueDate: '30 May 2025',
@@ -462,7 +462,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   title: e.title || 'Executive Officer',
                   department: e.department || 'General Secretariat',
                   email: e.email || 'uyfsr.org@gmail.com',
-                  phone: e.phone || '+880 1911-287501',
+                  phone: e.phone || '+880 1969-510239',
                   dob: e.dob,
                   image: e.photo || '/images/executives/default.jpg',
                   issueDate: e.activeSince || '30 May 2025',
@@ -503,7 +503,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         title: profileOverride?.title || 'Executive Member',
         department: profileOverride?.department || 'General Secretariat',
         email: profileOverride?.email || 'uyfsr.org@gmail.com',
-        phone: profileOverride?.phone || '+880 1911-287501',
+        phone: profileOverride?.phone || '+880 1969-510239',
         dob: profileOverride?.dob,
         bio: profileOverride?.bio,
         facebookUrl: profileOverride?.facebookUrl,
@@ -1016,7 +1016,7 @@ Your profile and submitted documents have successfully passed our institutional 
 
 Please preserve this confirmation email. Further scheduling instructions and the Supplementary Intake details will be shared with you shortly.
 
-If you have any questions or require special accommodation, you can reply directly to this email or contact our secretariat desk at +880 1911-287501.
+If you have any questions or require special accommodation, you can reply directly to this email or contact our secretariat desk at +880 1969-510239.
 
 Warm regards,
 Mustafiz Bin Jihad
@@ -1073,7 +1073,7 @@ Your profile and submitted documents have successfully passed our institutional 
 
 Please preserve this confirmation email. Further scheduling instructions and the Supplementary Intake details will be shared with you shortly.
 
-If you have any questions or require special accommodation, you can reply directly to this email or contact our secretariat desk at +880 1911-287501.
+If you have any questions or require special accommodation, you can reply directly to this email or contact our secretariat desk at +880 1969-510239.
 
 Warm regards,
 Mustafiz Bin Jihad
@@ -1869,7 +1869,7 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                   <div className="border-t border-[#333333] pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] text-[#ecece9]/60 ">
                     <div>
                       <div>EMERGENCY SECRETARIAT:</div>
-                      <div className="text-white">+880 1911-287501</div>
+                      <div className="text-white">+880 1969-510239</div>
                     </div>
 
                     <div className="text-center sm:text-right">

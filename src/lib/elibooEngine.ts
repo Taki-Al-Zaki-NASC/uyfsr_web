@@ -1632,9 +1632,9 @@ export function generateElibooResponse(
     // -------------------------------------------------------------------------
     case 'REGISTRATION_STEPS': {
       return pack(
-        '📝 **UYFSR প্রতিযোগিতায় রেজিস্ট্রেশনের সহজ ৪টি ধাপ:**\n\n1. **প্রোগ্রাম নির্বাচন:** আপনি যে প্রতিযোগিতা বা অলিম্পিয়াডে অংশ নিতে চান তা নির্বাচন করুন (যেমন: National Science Eclipse 2026)।\n2. **তথ্য প্রদান:** আপনার নাম, ইমেইল, ১১ ডিজিটের মোবাইল নম্বর ও শিক্ষা প্রতিষ্ঠানের নাম লিখুন।\n3. **রেজিস্ট্রেশন ফি পরিশোধ:** নির্ধারিত ফি bKash বা Nagad Personal নম্বর `01911287501`-এ Send Money করুন।\n4. **TrxID ও ভাউচার:** ফির মেসেজ থেকে Transaction ID (TrxID) ফর্মে বসান। কোনো অ্যাম্বাসেডর ভাউচার কোড থাকলে ২০% ছাড় পেতে সেটিও যোগ করুন।\n\nসাবমিট করলেই পেয়ে যাবেন আপনার ভেরিফাইড প্রবেশপত্র ও ট্র্যাকিং নম্বর!',
-        '📝 **সহজে রেজিস্ট্রেশন করার নিয়ম:**\n\n1. প্রথমে আমাদের রেজিস্ট্রেশন পেইজে গিয়ে ইভেন্ট সিলেক্ট করুন (যেমন: National Science Eclipse 2026)।\n2. আপনার নাম, ইমেইল, মোবাইল নম্বর এবং স্কুল/কলেজ/ভার্সিটির নাম পূরণ করুন।\n3. bKash অথবা Nagad Personal নম্বর **01911287501**-এ Send Money করে ট্রানজেকশন আইডি (TrxID) সংগ্রহ করুন।\n4. ফর্মে TrxID বসিয়ে দিন (কোনো রেফারেল ভাউচার থাকলে তা দিয়ে ২০% ডিসকাউন্ট এক্টিভ করুন!) এবং সাবমিট বাটনে চাপ দিন।\n\nসাবমিট করার সাথে সাথেই আপনি রেজিস্ট্রেশন কনফার্মেশন ও ডিজিটাল ব্যাজ পেয়ে যাবেন!',
-        '📝 **4 Simple Steps to Register for UYFSR Programs:**\n\n1. **Select Program:** Choose your competition (e.g., National Science Eclipse 2026).\n2. **Enter Credentials:** Provide your full name, verified email, active 11-digit phone number, and school/college/university.\n3. **Fee Transfer:** Send the nominal event fee via bKash or Nagad Personal to **01911287501**.\n4. **Enter TrxID & Voucher:** Input the Transaction ID received. If you have an Ambassador Voucher code, apply it for an instant 20% discount!\n\nUpon submission, you will receive an instant digital credential and confirmation badge.',
+        '📝 **UYFSR প্রতিযোগিতায় রেজিস্ট্রেশনের সহজ ৪টি ধাপ:**\n\n1. **প্রোগ্রাম নির্বাচন:** আপনি যে প্রতিযোগিতা বা অলিম্পিয়াডে অংশ নিতে চান তা নির্বাচন করুন (যেমন: National Science Eclipse 2026)।\n2. **তথ্য প্রদান:** আপনার নাম, ইমেইল, ১১ ডিজিটের মোবাইল নম্বর ও শিক্ষা প্রতিষ্ঠানের নাম লিখুন।\n3. **রেজিস্ট্রেশন ফি পরিশোধ:** নির্ধারিত ফি bKash বা Nagad Personal নম্বর `01969510239`-এ Send Money করুন।\n4. **TrxID ও ভাউচার:** ফির মেসেজ থেকে Transaction ID (TrxID) ফর্মে বসান। কোনো অ্যাম্বাসেডর ভাউচার কোড থাকলে ২০% ছাড় পেতে সেটিও যোগ করুন।\n\nসাবমিট করলেই পেয়ে যাবেন আপনার ভেরিফাইড প্রবেশপত্র ও ট্র্যাকিং নম্বর!',
+        '📝 **সহজে রেজিস্ট্রেশন করার নিয়ম:**\n\n1. প্রথমে আমাদের রেজিস্ট্রেশন পেইজে গিয়ে ইভেন্ট সিলেক্ট করুন (যেমন: National Science Eclipse 2026)।\n2. আপনার নাম, ইমেইল, মোবাইল নম্বর এবং স্কুল/কলেজ/ভার্সিটির নাম পূরণ করুন।\n3. bKash অথবা Nagad Personal নম্বর **01969510239**-এ Send Money করে ট্রানজেকশন আইডি (TrxID) সংগ্রহ করুন।\n4. ফর্মে TrxID বসিয়ে দিন (কোনো রেফারেল ভাউচার থাকলে তা দিয়ে ২০% ডিসকাউন্ট এক্টিভ করুন!) এবং সাবমিট বাটনে চাপ দিন।\n\nসাবমিট করার সাথে সাথেই আপনি রেজিস্ট্রেশন কনফার্মেশন ও ডিজিটাল ব্যাজ পেয়ে যাবেন!',
+        '📝 **4 Simple Steps to Register for UYFSR Programs:**\n\n1. **Select Program:** Choose your competition (e.g., National Science Eclipse 2026).\n2. **Enter Credentials:** Provide your full name, verified email, active 11-digit phone number, and school/college/university.\n3. **Fee Transfer:** Send the nominal event fee via bKash or Nagad Personal to **01969510239**.\n4. **Enter TrxID & Voucher:** Input the Transaction ID received. If you have an Ambassador Voucher code, apply it for an instant 20% discount!\n\nUpon submission, you will receive an instant digital credential and confirmation badge.',
         { label: 'Go to Registration Page', href: '#register', view: 'register' }
       )
     }
@@ -1645,9 +1645,9 @@ export function generateElibooResponse(
     case 'FEES_AND_PAYMENT':
     case 'BKASH_PAYMENT': {
       return pack(
-        '💳 **পেমেন্ট ও বিকাশ সংক্রান্ত তথ্য:**\n\n• **bKash & Nagad Personal নম্বর:** `01911287501`\n• **পেমেন্ট পদ্ধতি:** Send Money করুন এবং ফিরতি এসএমএস থেকে **TrxID** সংরক্ষণ করুন।\n• **ভাউচার ডিসকাউন্ট:** ক্যাম্পাস অ্যাম্বাসেডরদের দেওয়া ভাউচার কোড (যেমন: `UYFSR-REF-xxx`) ব্যবহার করলে সাথে সাথে **২০% ছাড়** পাওয়া যায়!\n\n*(উল্লেখ্য: ক্যাম্পাস অ্যাম্বাসেডর প্রোগ্রামে আবেদনের জন্য কোনো ফি বা TrxID লাগে না, সেটি সম্পূর্ণ ফ্রি!)*',
-        '💳 **UYFSR ফি ও পেমেন্ট ডিটেইলস:**\n\n• **bKash ও Nagad Personal নম্বর:** `01911287501`\n• **পদ্ধতি:** উক্ত নম্বরে Send Money করে প্রাপ্ত **TrxID (Transaction ID)** ফর্মে এন্টার করতে হবে।\n• **স্পেশাল ভাউচার ডিসকাউন্ট:** যদি কোনো অ্যাম্বাসেডরের রেফারেল কোড থাকে, তবে ফর্মে বসালেই সাথে সাথে **২০% ফি ডিসকাউন্ট** পেয়ে যাবেন!\n\n💡 *স্মরণ করিয়ে দিচ্ছি: ক্যাম্পাস অ্যাম্বাসেডর প্রোগ্রামে আবেদন কিন্তু ১০০% ফ্রি! শুধু অলিম্পিয়াড বা কনটেস্টের জন্য রেজিস্ট্রেশন ফি প্রয়োজন হয়।*',
-        '💳 **UYFSR Payment & Fee Details:**\n\n• **Official bKash / Nagad Personal Number:** `01911287501`\n• **Payment Method:** Send Money to the above number and keep the **TrxID** from your SMS.\n• **Executive Referral Voucher:** Use any valid Ambassador voucher (e.g. `UYFSR-REF-...`) during registration to activate an instant **20% discount**!\n\n*(Note: Campus Ambassador nominations are completely fee-waived and 100% free!)*',
+        '💳 **পেমেন্ট ও বিকাশ সংক্রান্ত তথ্য:**\n\n• **bKash & Nagad Personal নম্বর:** `01969510239`\n• **পেমেন্ট পদ্ধতি:** Send Money করুন এবং ফিরতি এসএমএস থেকে **TrxID** সংরক্ষণ করুন।\n• **ভাউচার ডিসকাউন্ট:** ক্যাম্পাস অ্যাম্বাসেডরদের দেওয়া ভাউচার কোড (যেমন: `UYFSR-REF-xxx`) ব্যবহার করলে সাথে সাথে **২০% ছাড়** পাওয়া যায়!\n\n*(উল্লেখ্য: ক্যাম্পাস অ্যাম্বাসেডর প্রোগ্রামে আবেদনের জন্য কোনো ফি বা TrxID লাগে না, সেটি সম্পূর্ণ ফ্রি!)*',
+        '💳 **UYFSR ফি ও পেমেন্ট ডিটেইলস:**\n\n• **bKash ও Nagad Personal নম্বর:** `01969510239`\n• **পদ্ধতি:** উক্ত নম্বরে Send Money করে প্রাপ্ত **TrxID (Transaction ID)** ফর্মে এন্টার করতে হবে।\n• **স্পেশাল ভাউচার ডিসকাউন্ট:** যদি কোনো অ্যাম্বাসেডরের রেফারেল কোড থাকে, তবে ফর্মে বসালেই সাথে সাথে **২০% ফি ডিসকাউন্ট** পেয়ে যাবেন!\n\n💡 *স্মরণ করিয়ে দিচ্ছি: ক্যাম্পাস অ্যাম্বাসেডর প্রোগ্রামে আবেদন কিন্তু ১০০% ফ্রি! শুধু অলিম্পিয়াড বা কনটেস্টের জন্য রেজিস্ট্রেশন ফি প্রয়োজন হয়।*',
+        '💳 **UYFSR Payment & Fee Details:**\n\n• **Official bKash / Nagad Personal Number:** `01969510239`\n• **Payment Method:** Send Money to the above number and keep the **TrxID** from your SMS.\n• **Executive Referral Voucher:** Use any valid Ambassador voucher (e.g. `UYFSR-REF-...`) during registration to activate an instant **20% discount**!\n\n*(Note: Campus Ambassador nominations are completely fee-waived and 100% free!)*',
         { label: 'Open Registration & Payment', href: '#register', view: 'register' }
       )
     }
@@ -1775,7 +1775,7 @@ export function generateElibooResponse(
         '• **জারিন তাসনিম** — Chief Management Officer (CMO) | `+880 1333-623162`\n' +
         '• **মো: নাবিল তাহমিদ** — Chief Human Resources Officer (CHRO) | `+880 1617-607048`\n' +
         '• **শাহরিয়ার তাসকির** — Chief Technology Officer (CTO) | `+880 1349-359808`\n' +
-        '• **তাকি আল জাকি** — Secretary of Technology | `+880 1911-287501`\n' +
+        '• **তাকি আল জাকি** — Secretary of Technology | `+880 1969-510239`\n' +
         '• **খালেদ সাইফুল্লাহ রোহান** — Adviser (উপদেষ্টা) | `+880 1736-309347`\n' +
         '• **ওয়াসিমুল রাফিন** — Adviser (উপদেষ্টা) | `+880 1855-052383`',
 
@@ -1788,7 +1788,7 @@ export function generateElibooResponse(
         '• Jarin Tasnim (CMO) — +880 1333-623162\n' +
         '• Md Nabil Tahmid (CHRO) — +880 1617-607048\n' +
         '• Shahriyar Tashkir (CTO) — +880 1349-359808\n' +
-        '• Taki Al Zaki (Sec. of Tech) — +880 1911-287501\n' +
+        '• Taki Al Zaki (Sec. of Tech) — +880 1969-510239\n' +
         '• Khaled Saifullah Rohan (Adviser) — +880 1736-309347\n' +
         '• Oasimul Rafin (Adviser) — +880 1855-052383',
 
@@ -1801,7 +1801,7 @@ export function generateElibooResponse(
         '• **Jarin Tasnim** (CMO) — `+880 1333-623162` | parkjarinot7@gmail.com\n' +
         '• **Md Nabil Tahmid** (CHRO) — `+880 1617-607048` | hassantahmid312@gmail.com\n' +
         '• **Shahriyar Tashkir** (CTO) — `+880 1349-359808` | tashkir2006@gmail.com\n' +
-        '• **Taki Al Zaki** (Secretary of Technology) — `+880 1911-287501` | ktahan629@gmail.com\n' +
+        '• **Taki Al Zaki** (Secretary of Technology) — `+880 1969-510239` | ktahan629@gmail.com\n' +
         '• **Khaled Saifullah Rohan** (Adviser) — `+880 1736-309347` | rohan232619@gmail.com\n' +
         '• **Oasimul Rafin** (Adviser) — `+880 1855-052383` | Oasimulrafin@gmail.com',
         { label: 'Meet the Leadership Team', href: '#leadership', view: 'home', anchor: 'leadership' }
@@ -1980,18 +1980,18 @@ export function generateElibooResponse(
         '⚡ **তাকি আল জাকি (Taki Al Zaki)**\n\n' +
         '• **পদবি:** তথ্যপ্রযুক্তি সচিব (Secretary of Technology)\n' +
         '• **বিভাগ:** Technology & Digital Systems (Secretariat)\n' +
-        '• **মোবাইল:** `+880 1911-287501`\n' +
+        '• **মোবাইল:** `+880 1969-510239`\n' +
         '• **ইমেইল:** `ktahan629@gmail.com`\n' +
         '• **ফেসবুক:** [Facebook Page](https://www.facebook.com/uyfsr)\n' +
         '• **দায়িত্ব:** কেন্দ্রীয় ওয়েব প্ল্যাটফর্ম ডেভেলপমেন্ট, ডিজিটাল সিস্টেম ইন্টিগ্রেশন এবং গবেষণা ও ইভেন্ট সংক্রান্ত প্রযুক্তিগত অপারেশনস তদারকি করেন।',
 
         '⚡ **Taki Al Zaki (Secretary of Technology):**\n\n' +
-        '• Mobile: +880 1911-287501\n' +
+        '• Mobile: +880 1969-510239\n' +
         '• Email: ktahan629@gmail.com\n' +
         '• Facebook: https://www.facebook.com/uyfsr',
 
         '⚡ **Taki Al Zaki — Secretary of Technology:**\n\n' +
-        '• **Phone:** `+880 1911-287501`\n' +
+        '• **Phone:** `+880 1969-510239`\n' +
         '• **Email:** `ktahan629@gmail.com`\n' +
         '• **Facebook:** [Page Link](https://www.facebook.com/uyfsr)',
         { label: 'View Profile', href: '#leadership', view: 'home', anchor: 'leadership', leaderName: 'Taki Al Zaki' }
@@ -2127,7 +2127,7 @@ export function generateElibooResponse(
       return pack(
         '📬 **UYFSR কেন্দ্রীয় সচিবালয়ের অফিসিয়াল যোগাযোগ মাধ্যম:**\n\n' +
         '• 📧 **কেন্দ্রীয় ইমেইল:** `uyfsr.org@gmail.com`\n' +
-        '• 📱 **অফিসিয়াল বিকাশ / হেল্পলাইন নম্বর:** `01911287501`\n' +
+        '• 📱 **অফিসিয়াল বিকাশ / হেল্পলাইন নম্বর:** `01969510239`\n' +
         '• 👔 **সিইও সরাসরি যোগাযোগ:** `+880 1824-798147` (মোস্তাফিজ বিন জিহাদ)\n' +
         '• 🌐 **ফেসবুক পেজ:** [facebook.com/uyfsr](https://www.facebook.com/uyfsr)\n' +
         '• 🏢 **কেন্দ্রীয় সচিবালয়:** ঢাকা, বাংলাদেশ (সমগ্র ৬৪ জেলায় কার্যক্রম পরিচালিত)\n' +
@@ -2135,7 +2135,7 @@ export function generateElibooResponse(
 
         '📬 **UYFSR Central Secretariat Contact:**\n\n' +
         '• 📧 Email: `uyfsr.org@gmail.com`\n' +
-        '• 📱 Official Helpline / bKash: `01911287501`\n' +
+        '• 📱 Official Helpline / bKash: `01969510239`\n' +
         '• 👔 CEO Contact: `+880 1824-798147`\n' +
         '• 🌐 Facebook: https://www.facebook.com/uyfsr\n' +
         '• 🏢 Location: Dhaka, Bangladesh.\n' +
@@ -2143,7 +2143,7 @@ export function generateElibooResponse(
 
         '📬 **Contact the UYFSR Central Secretariat:**\n\n' +
         '• 📧 **Central Email:** `uyfsr.org@gmail.com`\n' +
-        '• 📱 **Official Helpline & Remittance:** `01911287501`\n' +
+        '• 📱 **Official Helpline & Remittance:** `01969510239`\n' +
         '• 👔 **CEO Direct Inquiries:** `+880 1824-798147` (Mustafiz Bin Jihad)\n' +
         '• 🌐 **Facebook Page:** [facebook.com/uyfsr](https://www.facebook.com/uyfsr)\n' +
         '• 🏢 **Headquarters:** Dhaka, Bangladesh (Operations spanning all 64 districts)\n' +
@@ -2460,7 +2460,7 @@ export function generateElibooResponse(
     // -------------------------------------------------------------------------
     default: {
       return pack(
-        `আপনার প্রশ্নটি দারুণ! 😊 আমি **Eliboo**, UYFSR-এর এআই সায়েন্স অ্যাসিস্ট্যান্ট।\n\nবিজ্ঞান, প্রযুক্তি, গবেষণা কিংবা UYFSR সম্পর্কিত যে কোনো অনুসন্ধিৎসু প্রশ্নের সমাধান দিতে আমি সর্বদা প্রস্তুত। আপনি যদি কোনো নির্দিষ্ট বিষয়ের বিশদ ব্যাখ্যা চান, অথবা আমাদের:\n• **ক্যাম্পাস অ্যাম্বাসেডর আবেদন (১০০% ফ্রি)**\n• **National Science Eclipse ২০২৬-এর অলিম্পিয়াড**\n• **রেজিস্ট্রেশন ফি ও বিকাশ পেমেন্ট (01911287501)**\n• **বিজ্ঞান প্রজেক্ট আইডিয়া ও রিসার্চ পেপার সহায়তা**\nবিষয়ে জানতে চান, আমাকে আরেকটু খুলে বলুন। আমি বুঝিয়ে বলছি!`,
+        `আপনার প্রশ্নটি দারুণ! 😊 আমি **Eliboo**, UYFSR-এর এআই সায়েন্স অ্যাসিস্ট্যান্ট।\n\nবিজ্ঞান, প্রযুক্তি, গবেষণা কিংবা UYFSR সম্পর্কিত যে কোনো অনুসন্ধিৎসু প্রশ্নের সমাধান দিতে আমি সর্বদা প্রস্তুত। আপনি যদি কোনো নির্দিষ্ট বিষয়ের বিশদ ব্যাখ্যা চান, অথবা আমাদের:\n• **ক্যাম্পাস অ্যাম্বাসেডর আবেদন (১০০% ফ্রি)**\n• **National Science Eclipse ২০২৬-এর অলিম্পিয়াড**\n• **রেজিস্ট্রেশন ফি ও বিকাশ পেমেন্ট (01969510239)**\n• **বিজ্ঞান প্রজেক্ট আইডিয়া ও রিসার্চ পেপার সহায়তা**\nবিষয়ে জানতে চান, আমাকে আরেকটু খুলে বলুন। আমি বুঝিয়ে বলছি!`,
         `দারুণ প্রশ্ন ভাইয়া/আপু! 😊 আমি **Eliboo**, UYFSR-এর সার্বক্ষণিক AI সায়েন্স গাইড।\n\nবিজ্ঞান, গবেষণা আইডিয়া কিংবা UYFSR-এর যে কোনো তথ্য আমি নিমেষেই বুঝিয়ে দিতে পারি। আপনি চাইলে আমাকে জিজ্ঞেস করতে পারেন:\n• **Campus Ambassador আবেদন কীভাবে করবেন (১০০% Free!)**\n• **Science Eclipse অলিম্পিয়াডের সিলেবাস ও রেজিস্ট্রেশন**\n• **সায়েন্স ফেয়ার প্রজেক্ট আইডিয়া ও প্রস্তুতি**\n• **বিকাশ পেমেন্ট ও ভাউচার ডিসকাউন্ট নিয়ম**\n\nনির্দিষ্ট কোন দিকটি জানতে চান বলুন, আমি সুন্দর করে বুঝিয়ে দিচ্ছি!`,
         `That is an intriguing question! 😊 I am **Eliboo**, your official UYFSR AI Science Assistant.\n\nWhether exploring scientific inquiries, research methodologies, or UYFSR initiatives, I am here to guide you:\n• **100% Free Campus Ambassador Nominations**\n• **National Science Eclipse 2026 Olympiads & Syllabi**\n• **Registration & bKash/Nagad Payment Guidance**\n• **Science Project Concepts & Paper Writing Clinics**\n\nCould you elaborate a bit on what specific angle you'd like to explore? I'm ready to dive in!`,
         { label: 'Explore What We Do', href: '#activities', view: 'home', anchor: 'activities' }

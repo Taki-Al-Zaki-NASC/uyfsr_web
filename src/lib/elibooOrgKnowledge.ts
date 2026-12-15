@@ -170,8 +170,8 @@ export const UYFSR_EXECUTIVES_DETAIL = [
     titleBn: 'তথ্যপ্রযুক্তি সচিব (সেক্রেটারি অব টেকনোলজি)',
     department: 'Technology & Digital Systems',
     rankTier: 'Secretariat',
-    phone: '+880 1911-287501',
-    rawPhone: '01911287501',
+    phone: '+880 1969-510239',
+    rawPhone: '01969510239',
     email: 'ktahan629@gmail.com',
     facebook: 'https://www.facebook.com/uyfsr',
     voucher: 'N/A',
@@ -238,10 +238,10 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
       `• **জারিন তাসনিম (CMO):** \`+880 1333-623162\`\n` +
       `• **মো: নাবিল তাহমিদ (CHRO):** \`+880 1617-607048\`\n` +
       `• **শাহরিয়ার তাসকির (CTO):** \`+880 1349-359808\`\n` +
-      `• **তাকি আল জাকি (Secretary of Technology):** \`+880 1911-287501\`\n` +
+      `• **তাকি আল জাকি (Secretary of Technology):** \`+880 1969-510239\`\n` +
       `• **খালেদ সাইফুল্লাহ রোহান (Adviser):** \`+880 1736-309347\`\n` +
       `• **ওয়াসিমুল রাফিন (Adviser):** \`+880 1855-052383\`\n\n` +
-      `💬 *অফিসিয়াল সেন্ট্রাল ইমেইল:* \`uyfsr.org@gmail.com\` | *অফিসিয়াল বিকাশ:* \`01911287501\``,
+      `💬 *অফিসিয়াল সেন্ট্রাল ইমেইল:* \`uyfsr.org@gmail.com\` | *অফিসিয়াল বিকাশ:* \`01969510239\``,
     banglish: `📞 **UYFSR Executive Leadership Phone Directory:**\n\n` +
       `• Mustafiz Bin Jihad (CEO): +880 1824-798147\n` +
       `• Fahim Samiul Islam (DCEO): +880 1303-290971\n` +
@@ -251,7 +251,7 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
       `• Jarin Tasnim (CMO): +880 1333-623162\n` +
       `• Md Nabil Tahmid (CHRO): +880 1617-607048\n` +
       `• Shahriyar Tashkir (CTO): +880 1349-359808\n` +
-      `• Taki Al Zaki (Sec. of Tech): +880 1911-287501\n` +
+      `• Taki Al Zaki (Sec. of Tech): +880 1969-510239\n` +
       `• Khaled Saifullah Rohan (Adviser): +880 1736-309347\n` +
       `• Oasimul Rafin (Adviser): +880 1855-052383`,
     en: `📞 **UYFSR Executive Council & Advisory Contact Directory:**\n\n` +
@@ -263,7 +263,7 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
       `• **Jarin Tasnim** (CMO): \`+880 1333-623162\`\n` +
       `• **Md Nabil Tahmid** (CHRO): \`+880 1617-607048\`\n` +
       `• **Shahriyar Tashkir** (CTO): \`+880 1349-359808\`\n` +
-      `• **Taki Al Zaki** (Secretary of Technology): \`+880 1911-287501\`\n` +
+      `• **Taki Al Zaki** (Secretary of Technology): \`+880 1969-510239\`\n` +
       `• **Khaled Saifullah Rohan** (Adviser): \`+880 1736-309347\`\n` +
       `• **Oasimul Rafin** (Adviser): \`+880 1855-052383\`\n\n` +
       `Central Secretariat: \`uyfsr.org@gmail.com\``,
@@ -621,19 +621,19 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
       `• **পদবি:** তথ্যপ্রযুক্তি সচিব (Secretary of Technology)।\n` +
       `• **বিভাগ:** Technology & Digital Systems (Secretariat).\n` +
       `• **দায়িত্ব:** সেন্ট্রাল ওয়েব প্ল্যাটফর্ম ইঞ্জিনিয়ারিং, ডিজিটাল সিস্টেম ইন্টিগ্রেশন এবং গবেষণা ও ইভেন্ট সংক্রান্ত প্রযুক্তিগত অপারেশনস তদারকি করেন।\n` +
-      `• **মোবাইল:** \`+880 1911-287501\`\n` +
+      `• **মোবাইল:** \`+880 1969-510239\`\n` +
       `• **ইমেইল:** \`ktahan629@gmail.com\`\n` +
       `• **ফেসবুক:** [Facebook Page](https://www.facebook.com/uyfsr)`,
     banglish: `⚡ **Taki Al Zaki (Secretary of Technology):**\n\n` +
       `• Title: Secretary of Technology of UYFSR.\n` +
-      `• Mobile: +880 1911-287501\n` +
+      `• Mobile: +880 1969-510239\n` +
       `• Email: ktahan629@gmail.com\n` +
       `• Facebook: https://www.facebook.com/uyfsr`,
     en: `⚡ **Taki Al Zaki — Secretary of Technology:**\n\n` +
       `• **Designation:** Secretary of Technology.\n` +
       `• **Department:** Technology & Digital Systems (Secretariat).\n` +
       `• **Scope:** Overseeing technological implementations, web engineering, system integrations, and digital operations for research cohorts.\n` +
-      `• **Phone:** \`+880 1911-287501\`\n` +
+      `• **Phone:** \`+880 1969-510239\`\n` +
       `• **Email:** \`ktahan629@gmail.com\`\n` +
       `• **Facebook:** [Page Link](https://www.facebook.com/uyfsr)`,
     actionLink: { label: 'View Profile', href: '#leadership', view: 'home', anchor: 'leadership', leaderName: 'Taki Al Zaki' }
@@ -734,17 +734,17 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
     bn: `📝 **National Youth Innovation Summit 2027 (NYIS 2027) রেজিস্ট্রেশনের সহজ ৪টি ধাপ:**\n\n` +
       `১. **ক্যাটাগরি ও সেগমেন্ট নির্বাচন:** Registration পেজে গিয়ে আপনার Participant Category, নির্দিষ্ট Class এবং Solo/Team সেগমেন্ট সিলেক্ট করুন (টিম সেগমেন্টে টিমের নাম ও সব টিমমেটের নাম দেওয়া বাধ্যতামূলক)।\n` +
       `২. **রেজিস্ট্রেশন ফি ও ভাউচার:** প্রতি সেগমেন্টের ফি ৳৩৫০ (একাধিক সেগমেন্টে ফি গুণ হবে)। কোনো Executive Referral Voucher থাকলে ২০% ছাড় (৳২৮০/সেগমেন্ট) পাবেন।\n` +
-      `৩. **বিকাশ / নগদ পেমেন্ট ও স্ক্রিনশট:** অফিসিয়াল Personal নম্বর \`01911287501\`-এ Send Money করে ১০-অক্ষরের **TrxID** লিখুন এবং পেমেন্ট কনফার্মেশন স্ক্রিনশট আপলোড করুন।\n` +
+      `৩. **বিকাশ / নগদ পেমেন্ট ও স্ক্রিনশট:** অফিসিয়াল Personal নম্বর \`01969510239\`-এ Send Money করে ১০-অক্ষরের **TrxID** লিখুন এবং পেমেন্ট কনফার্মেশন স্ক্রিনশট আপলোড করুন।\n` +
       `৪. **ইনস্ট্যান্ট রিসিপ্ট:** সাবমিট করার সাথে সাথেই আপনার অফিসিয়াল Tracking ID সহ রিসিপ্ট (PNG) অটো-ডাউনলোড হয়ে যাবে!`,
     banglish: `📝 **NYIS 2027 Registration Steps:**\n\n` +
       `1. **Category & Segments:** Registration page-e giye Category, Class ar Solo/Team segments select korun (Team segment-e Team Name ar sob teammate-er name mandatory).\n` +
       `2. **Fee & Voucher:** Per segment ৳350 (multiple segments-e multiply hobe). Executive Referral Voucher thakle 20% discount (৳280/segment).\n` +
-      `3. **bKash/Nagad + Screenshot:** \`01911287501\`-e Send Money kore TrxID bosiye payment screenshot upload korun.\n` +
+      `3. **bKash/Nagad + Screenshot:** \`01969510239\`-e Send Money kore TrxID bosiye payment screenshot upload korun.\n` +
       `4. **Auto Receipt:** Submit korar sathe sathei Official Tracking ID soho receipt auto-download hoye jabe!`,
     en: `📝 **Official 4-Step Registration Guide for National Youth Innovation Summit 2027 (NYIS 2027):**\n\n` +
       `1. **Select Category & Segments:** Choose your Participant Category, specific Class/Level, and Solo/Team segments (Team Name and all teammate full names are mandatory for Team Segments).\n` +
       `2. **Fee & Executive Voucher:** Standard fee is ৳350 per segment (scales automatically for multiple segments). Apply a verified Executive Referral Voucher for an automatic **20% discount** (৳280/segment).\n` +
-      `3. **bKash / Nagad Payment & Proof:** Send Money to \`01911287501\`, enter your **TrxID**, and upload your confirmation screenshot.\n` +
+      `3. **bKash / Nagad Payment & Proof:** Send Money to \`01969510239\`, enter your **TrxID**, and upload your confirmation screenshot.\n` +
       `4. **Instant Receipt Download:** Upon submission, your official NYIS 2027 Receipt (PNG) with Tracking ID downloads automatically.`,
     actionLink: { label: 'Register for NYIS 2027', href: '#register', view: 'register' }
   },
@@ -752,29 +752,29 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
   // --- S. BKASH & NAGAD PAYMENT GATEWAY ---
   {
     keys: [
-      'bkash number', '01911287501', 'nagad number', 'payment number', 'বিকাশ নম্বর',
+      'bkash number', '01969510239', 'nagad number', 'payment number', 'বিকাশ নম্বর',
       'টাকা পাঠাব কোন নম্বরে', 'trxid', 'payment kothai korbo', 'send money'
     ],
     topic: 'payment',
     bn: `💳 **অফিসিয়াল বিকাশ ও পেমেন্ট নির্দেশিকা:**\n\n` +
-      `• **অফিসিয়াল বিকাশ নম্বর:** \`01911287501\` (Personal)\n` +
-      `• **নগদ একাউন্ট:** \`01911287501\`\n` +
+      `• **অফিসিয়াল বিকাশ নম্বর:** \`01969510239\` (Personal)\n` +
+      `• **নগদ একাউন্ট:** \`01969510239\`\n` +
       `• **পেমেন্ট টাইপ:** Send Money (পার্সোনাল বিকাশ থেকে সেন্ড মানি করুন)\n` +
       `• **রেজিস্ট্রেশন করার নিয়ম:**\n` +
       `  ১. আমাদের ওয়েবসাইটের রেজিস্ট্রেশন পেজে যান।\n` +
       `  ২. নাম, ইমেইল, মোবাইল ও প্রতিষ্ঠানের তথ্য দিন।\n` +
       `  ৩. কোনো এক্সিকিউটিভ ভাউচার থাকলে (যেমন: \`UYFSR-REF-MBJ2026\`) ইনপুট দিন (২০% ছাড় পাবেন)।\n` +
-      `  ৪. \`01911287501\` নম্বরে সেন্ড মানি করে প্রাপ্ত TrxID (Transaction ID) ফর্মের নির্ধারিত বক্সে লিখে সাবমিট করুন।\n` +
+      `  ৪. \`01969510239\` নম্বরে সেন্ড মানি করে প্রাপ্ত TrxID (Transaction ID) ফর্মের নির্ধারিত বক্সে লিখে সাবমিট করুন।\n` +
       `  ৫. সাথে সাথেই আপনার ইমেইলে ভেরিফিকেশন ও অফিসিয়াল ট্র্যাকিং আইডি পাঠানো হবে!`,
     banglish: `💳 **Official bKash Payment Details:**\n\n` +
-      `• **bKash Personal Number:** \`01911287501\`\n` +
-      `• **Nagad Number:** \`01911287501\`\n` +
+      `• **bKash Personal Number:** \`01969510239\`\n` +
+      `• **Nagad Number:** \`01969510239\`\n` +
       `• Send Money kore TrxID copy kore registration form e submit korun.\n` +
       `• Voucher code থাকলে 20% discount paben!`,
     en: `💳 **Official Registration & bKash / Nagad Remittance Guide:**\n\n` +
-      `• **Official Remittance Mobile:** \`01911287501\` (bKash Personal / Nagad)\n` +
+      `• **Official Remittance Mobile:** \`01969510239\` (bKash Personal / Nagad)\n` +
       `• **Transaction Mode:** Send Money\n` +
-      `• **Workflow:** Enter participant details, apply optional 20% Executive Voucher (\`UYFSR-REF-MBJ2026\`), remit fee to \`01911287501\`, input the 10-character alphanumeric TrxID into the portal, and receive instant cryptographic tracking credentials.`,
+      `• **Workflow:** Enter participant details, apply optional 20% Executive Voucher (\`UYFSR-REF-MBJ2026\`), remit fee to \`01969510239\`, input the 10-character alphanumeric TrxID into the portal, and receive instant cryptographic tracking credentials.`,
     actionLink: { label: 'Go to Payment Portal', href: '#register', view: 'register' }
   },
 
@@ -880,14 +880,14 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
     ],
     topic: 'payment',
     bn: `⚠️ **পেমেন্ট বা TrxID সংক্রান্ত সমস্যা ও সমাধানের নিয়ম:**\n\n` +
-      `• **ভুল TrxID বা অন্য নম্বর থেকে টাকা পাঠালে করণীয়:** চিন্তার কোনো কারণ নেই! আপনার পেমেন্টের স্ক্রিনশট, প্রেরকের নম্বর এবং রেজিস্ট্রেশনের ট্র্যাকিং রেফারেন্স আইডি লিখে সরাসরি ইমেইল করুন: \`uyfsr.org@gmail.com\` অথবা হোয়াটসঅ্যাপ/কল করুন: \`01911287501\` / \`01824798147\` নম্বরে।\n` +
+      `• **ভুল TrxID বা অন্য নম্বর থেকে টাকা পাঠালে করণীয়:** চিন্তার কোনো কারণ নেই! আপনার পেমেন্টের স্ক্রিনশট, প্রেরকের নম্বর এবং রেজিস্ট্রেশনের ট্র্যাকিং রেফারেন্স আইডি লিখে সরাসরি ইমেইল করুন: \`uyfsr.org@gmail.com\` অথবা হোয়াটসঅ্যাপ/কল করুন: \`01969510239\` / \`01824798147\` নম্বরে।\n` +
       `• **অ্যাকাউন্টস ভেরিফিকেশন:** আমাদের ফাইন্যান্স টিম ম্যানুয়ালি যাচাই করে ২৪ ঘণ্টার মধ্যে আপনার রেজিস্ট্রেশন নিশ্চিত করে কনফার্মেশন ইমেইল পাঠাবে।\n` +
       `• **রিফান্ড পলিসি:** যদি কোনো প্রযুক্তিগত কারণে দ্বিগুণ টাকা কাটা যায় বা ইভেন্ট রিশিডিউল হয়, তবে UYFSR অফিসিয়াল বিকাশ/নগদে সম্পূর্ণ টাকা ফেরত প্রদান করে।`,
     banglish: `⚠️ **Payment / TrxID Issue Resolution:**\n\n` +
-      `• TrxID vul hole ba onno number theke taka pathale screenshot shoh email korun: \`uyfsr.org@gmail.com\` ba call korun \`01911287501\` / \`01824798147\` e.\n` +
+      `• TrxID vul hole ba onno number theke taka pathale screenshot shoh email korun: \`uyfsr.org@gmail.com\` ba call korun \`01969510239\` / \`01824798147\` e.\n` +
       `• Finance team 24 hours er moddhe verify kore confirmation pathiye debe!`,
     en: `⚠️ **Payment & Transaction Correction Protocol:**\n\n` +
-      `• **Erroneous TrxID or Sender Mismatch:** If a remittance error occurs, forward your payment screenshot, sender mobile number, and applicant tracking ID to \`uyfsr.org@gmail.com\` or WhatsApp \`01911287501\` / \`01824798147\`.\n` +
+      `• **Erroneous TrxID or Sender Mismatch:** If a remittance error occurs, forward your payment screenshot, sender mobile number, and applicant tracking ID to \`uyfsr.org@gmail.com\` or WhatsApp \`01969510239\` / \`01824798147\`.\n` +
       `• **Reconciliation:** The treasury department manually reconciles discrepancies within 24 hours and issues validated entry credentials.`,
     actionLink: { label: 'Contact Secretariat', href: '#contact', view: 'home', anchor: 'contact' }
   },

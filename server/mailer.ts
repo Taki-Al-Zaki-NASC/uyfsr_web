@@ -375,7 +375,7 @@ verification clearances, interview calls, and orientation documents reach your P
 
 CENTRAL SECRETARIAT CONTACT:
 - Official Correspondence: uyfsr.org@gmail.com
-- Coordination Helpline: +880 1911-287501
+- Coordination Helpline: +880 1969-510239
 - Secretariat Office: Dhaka, Bangladesh
 `.trim()
 
@@ -608,7 +608,7 @@ CENTRAL SECRETARIAT CONTACT:
                   <td>
                     <strong style="color: #111111; font-family: 'Erode', Georgia, serif; font-size: 13px;">United Youth Forum of Science and Research (UYFSR)</strong><br>
                     <span>Central Secretariat Admissions &bull; Dhaka, Bangladesh</span><br>
-                    <span>Official Email: <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866; text-decoration: underline;">uyfsr.org@gmail.com</a> &bull; Helpline: +880 1911-287501</span>
+                    <span>Official Email: <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866; text-decoration: underline;">uyfsr.org@gmail.com</a> &bull; Helpline: +880 1969-510239</span>
                   </td>
                   <td align="right" valign="bottom" style="font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #666662;">
                     Ref: 30-MAY-2025
@@ -763,8 +763,8 @@ YOUR INQUIRY:
 For urgent inquiries regarding program enrolments, research papers, or scheduling,
 you can reach our secretariat coordination desk:
 - Official Email: uyfsr.org@gmail.com
-- Coordination Helpline: +880 1911-287501
-- bKash Personal Number: 01911287501
+- Coordination Helpline: +880 1969-510239
+- bKash Personal Number: 01969510239
 
 Warm regards,
 Central Secretariat
@@ -835,7 +835,7 @@ United Youth Forum of Science and Research
           <tr>
             <td style="background-color: #ecece9; padding: 20px 32px; border-top: 1px solid #dcdcd8; font-size: 12px; color: #2b2b28; line-height: 1.55;">
               <strong>United Youth Forum of Science and Research (UYFSR)</strong><br>
-              Official Secretariat &bull; Dhaka, Bangladesh &bull; Official Email: <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866;">uyfsr.org@gmail.com</a> &bull; +880 1911-287501
+              Official Secretariat &bull; Dhaka, Bangladesh &bull; Official Email: <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866;">uyfsr.org@gmail.com</a> &bull; +880 1969-510239
             </td>
           </tr>
 
@@ -951,7 +951,7 @@ STAGE PROGRESSION:
 2. Document & Identity Verification (Stage 2): ${isApproved ? 'Approved & Completed' : isUnderReview ? 'In Progress' : 'Pending'}
 3. Supplementary Intake & Orientation (Stage 3): ${isApproved ? 'Next Phase' : 'Upcoming'}
 
-For any questions, reach out directly to the Secretariat Admissions Registry at uyfsr.org@gmail.com or +880 1911-287501.
+For any questions, reach out directly to the Secretariat Admissions Registry at uyfsr.org@gmail.com or +880 1969-510239.
 
 Warm regards,
 Central Secretariat Admissions Board
@@ -1045,7 +1045,7 @@ Dhaka, Bangladesh · Science, research, and reform by youth.
               </div>
 
               <p style="margin: 0; font-size: 13px; color: #555550; line-height: 1.6;">
-                For any inquiries or document submissions, you can reply directly to this email at <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866; font-weight: 600;">uyfsr.org@gmail.com</a> or phone our secretariat help desk at <strong style="color: #111111;">+880 1911-287501</strong>.
+                For any inquiries or document submissions, you can reply directly to this email at <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866; font-weight: 600;">uyfsr.org@gmail.com</a> or phone our secretariat help desk at <strong style="color: #111111;">+880 1969-510239</strong>.
               </p>
             </td>
           </tr>
@@ -1055,7 +1055,7 @@ Dhaka, Bangladesh · Science, research, and reform by youth.
             <td style="background-color: #f7f7f5; padding: 20px 28px; border-top: 1px solid #e8e8e3; font-size: 12px; color: #666662; line-height: 1.55;">
               <strong style="color: #111111;">United Youth Forum of Science and Research (UYFSR)</strong><br>
               Central Secretariat Admissions Registry &bull; Dhaka, Bangladesh<br>
-              Official Correspondence: <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866;">uyfsr.org@gmail.com</a> &bull; Phone: +880 1911-287501<br>
+              Official Correspondence: <a href="mailto:uyfsr.org@gmail.com" style="color: #0c7866;">uyfsr.org@gmail.com</a> &bull; Phone: +880 1969-510239<br>
               <span style="font-size: 11px; color: #888884;">Established 30 May 2025. You received this transactional message because of your registered enrolment dossier.</span>
             </td>
           </tr>

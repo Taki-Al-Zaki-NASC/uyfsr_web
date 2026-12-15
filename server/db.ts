@@ -541,7 +541,7 @@ const initialSeed: DatabaseSchema = {
       id: 'exec-6',
       name: 'Taki Al Zaki',
       email: 'ktahan629@gmail.com',
-      phone: '+880 1911-287501',
+      phone: '+880 1969-510239',
       dob: '10/15/2009',
       rankTier: 'Secretariat',
       title: 'Secretary of Technology',

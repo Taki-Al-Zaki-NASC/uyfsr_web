@@ -1214,7 +1214,7 @@ app.post('/api/payments/verify-trx', publicFormLimiter, async (req: Request, res
       valid: true,
       cleanedTrxId: check.trxId,
       normalizedPhone: check.phone,
-      message: `${check.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID ${check.trxId} format & uniqueness checked. Final confirmation requires screenshot + SMS verification on 01911287501.`
+      message: `${check.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID ${check.trxId} format & uniqueness checked. Final confirmation requires screenshot + SMS verification on 01969510239.`
     })
   } catch {
     return res.status(500).json({ valid: false, error: 'Failed to verify transaction ID.' })
