@@ -80,34 +80,80 @@ export function isValidName(name: string): boolean {
 
 /**
  * Validates MFS Transaction ID (TrxID) for bKash/Nagad:
- * Must be strictly mandatory, minimum 6 characters (typically 8-10 alphanumeric characters), no spaces.
+ * - bKash: Strictly 10 uppercase alphanumeric characters containing BOTH letters and digits (e.g. BL72KX91PA).
+ * - Nagad: 8 to 12 uppercase alphanumeric characters containing at least one digit.
+ * - Rejects obvious dummy, sequential, or repeated-character fraud patterns.
  */
-export function isValidTrxId(trxId: string): {
+export function isValidTrxId(
+  trxId: string,
+  method: 'bkash' | 'nagad' = 'bkash'
+): {
   valid: boolean
   cleaned: string
   error?: string
 } {
-  const cleaned = (trxId || '').trim().toUpperCase()
+  const cleaned = (trxId || '').trim().toUpperCase().replace(/\s+/g, '')
   if (!cleaned) {
     return {
       valid: false,
       cleaned: '',
-      error: 'Transaction ID (TrxID) is required.'
+      error: `${method === 'bkash' ? 'bKash' : 'Nagad'} Transaction ID (TrxID) is strictly required.`
     }
   }
-  if (cleaned.length < 6) {
-    return {
-      valid: false,
-      cleaned,
-      error: 'Transaction ID (TrxID) must be 6 to 12 alphanumeric characters (e.g. BL72KX91PA).'
-    }
-  }
+
   if (!/^[A-Z0-9]+$/.test(cleaned)) {
     return {
       valid: false,
       cleaned,
-      error: 'Transaction ID (TrxID) must contain uppercase letters and numbers only.'
+      error: 'Transaction ID (TrxID) must contain uppercase letters and numbers only (no spaces or symbols).'
     }
   }
+
+  // Block obvious fake / dummy / repeated patterns
+  const blockedPatterns = [
+    /^(.)\1+$/, // e.g. 0000000000, AAAAAAAAAA
+    /^(012345|123456|987654|ABCDEF|QWERTY)/,
+    /(TEST|FAKE|DEMO|DUMMY|SAMPLE|NULL|NONE|ADMIN)/
+  ]
+  if (blockedPatterns.some((rx) => rx.test(cleaned))) {
+    return {
+      valid: false,
+      cleaned,
+      error: 'This Transaction ID appears to be invalid or a placeholder. Please enter your genuine SMS TrxID.'
+    }
+  }
+
+  if (method === 'bkash') {
+    if (cleaned.length !== 10) {
+      return {
+        valid: false,
+        cleaned,
+        error: `bKash TrxID must be exactly 10 alphanumeric characters (currently ${cleaned.length}). Example: BL72KX91PA.`
+      }
+    }
+    if (!(/[A-Z]/.test(cleaned) && /\d/.test(cleaned))) {
+      return {
+        valid: false,
+        cleaned,
+        error: 'Genuine bKash TrxIDs always contain a mix of uppercase letters and digits (e.g. CH49M82KQT).'
+      }
+    }
+  } else {
+    if (cleaned.length < 8 || cleaned.length > 12) {
+      return {
+        valid: false,
+        cleaned,
+        error: `Nagad TrxID must be 8 to 12 alphanumeric characters (currently ${cleaned.length}).`
+      }
+    }
+    if (!/\d/.test(cleaned)) {
+      return {
+        valid: false,
+        cleaned,
+        error: 'Genuine Nagad TrxIDs must contain digits.'
+      }
+    }
+  }
+
   return { valid: true, cleaned }
 }

@@ -23,13 +23,22 @@ export interface ApplicationRecord {
   institution: string
   program: string
   category?: string
+  participantCategory?: string
+  segments?: string[]
+  teamName?: string
+  teamMembers?: string
   voucherCode?: string
   referredBy?: string
   mfsMethod?: string
   mfsPhone?: string
   mfsTrxId?: string
+  paymentAmount?: number
+  paymentAuditHash?: string
+  mfsVerifiedBy?: string
+  mfsVerifiedAt?: string
+  paymentNote?: string
   status: 'submitted' | 'payment_verified' | 'under_review' | 'approved' | 'rejected'
-  paymentStatus: 'paid' | 'waived' | 'pending'
+  paymentStatus: 'paid' | 'waived' | 'pending' | 'pending_verification' | 'rejected'
   mailed?: boolean
   mailedAt?: string
   mailedBy?: string
@@ -225,7 +234,32 @@ export async function apiResetPassword(payload: ResetPasswordPayload): Promise<{
   return res.json()
 }
 
-// 2. Student Registration
+// 2. Student Registration (Strict Backend + bKash/Nagad Verification)
+export async function apiVerifyPaymentTrx(payload: {
+  mfsMethod: 'bkash' | 'nagad'
+  mfsPhone: string
+  mfsTrxId: string
+}): Promise<
+  | { valid: true; cleanedTrxId: string; normalizedPhone: string; message: string }
+  | { valid: false; error: string }
+> {
+  const res = await fetch(`${BASE_URL}/payments/verify-trx`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  const data = await res.json().catch(() => ({ valid: false, error: 'Verification service error.' }))
+  if (!res.ok || !data.valid) {
+    return { valid: false, error: data.error || 'Transaction verification failed.' }
+  }
+  return {
+    valid: true,
+    cleanedTrxId: data.cleanedTrxId,
+    normalizedPhone: data.normalizedPhone,
+    message: data.message
+  }
+}
+
 export async function apiRegisterStudent(payload: {
   name: string
   email: string
@@ -233,6 +267,10 @@ export async function apiRegisterStudent(payload: {
   institution: string
   program: string
   category?: string
+  participantCategory?: string
+  segments?: string[]
+  teamName?: string
+  teamMembers?: string
   notes?: string
   voucherCode?: string
   mfsMethod?: string
@@ -248,13 +286,41 @@ export async function apiRegisterStudent(payload: {
     const err = await res.json().catch(() => ({ error: 'Registration failed' }))
     throw new Error(err.error || 'Registration error')
   }
-  return res.json() as Promise<{
+  const data = await res.json()
+  if (data?.application && typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('uyfsr_local_applications')
+      const list: ApplicationRecord[] = raw ? JSON.parse(raw) : []
+      list.unshift(data.application)
+      localStorage.setItem('uyfsr_local_applications', JSON.stringify(list.slice(0, 100)))
+    } catch {}
+  }
+  return data as {
     success: boolean
     trackingId: string
     status: string
+    paymentAuditHash?: string
     application: ApplicationRecord
     message: string
-  }>
+  }
+}
+
+export async function apiExecutiveVerifyPayment(
+  id: string,
+  action: 'verify' | 'reject',
+  note?: string,
+  officerName?: string
+) {
+  const res = await fetch(`${BASE_URL}/applications/${encodeURIComponent(id)}/verify-payment`, {
+    method: 'POST',
+    headers: getAuthHeaders(officerName),
+    body: JSON.stringify({ action, note })
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Payment verification update failed' }))
+    throw new Error(err.error || 'Failed to update payment verification status')
+  }
+  return res.json() as Promise<{ success: boolean; message: string; application: ApplicationRecord }>
 }
 
 // 3. Track Application Pipeline
@@ -826,7 +892,9 @@ export interface SiteEventItem {
   organizer: string
   detailsNote: string
   description: string
-  status: 'Upcoming 2026' | 'Ongoing' | 'Scheduled' | 'Completed'
+  venue?: string
+  bannerImage?: string
+  status: 'Upcoming 2027' | 'Upcoming 2026' | 'Ongoing' | 'Scheduled' | 'Completed'
 }
 
 export interface SitePartnerItem {

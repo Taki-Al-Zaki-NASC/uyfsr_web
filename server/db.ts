@@ -38,14 +38,23 @@ export interface Application {
   institution: string
   program: string
   category?: string
+  participantCategory?: string
+  segments?: string[]
+  teamName?: string
+  teamMembers?: string
   notes?: string
   voucherCode?: string
   referredBy?: string
   mfsMethod?: string
   mfsPhone?: string
   mfsTrxId?: string
+  paymentAmount?: number
+  paymentAuditHash?: string
+  mfsVerifiedBy?: string
+  mfsVerifiedAt?: string
+  paymentNote?: string
   status: 'submitted' | 'payment_verified' | 'under_review' | 'approved' | 'rejected'
-  paymentStatus: 'paid' | 'waived' | 'pending'
+  paymentStatus: 'paid' | 'waived' | 'pending' | 'pending_verification' | 'rejected'
   mailed?: boolean
   mailedAt?: string
   mailedBy?: string
@@ -136,7 +145,9 @@ export interface SiteEvent {
   organizer: string
   detailsNote: string
   description: string
-  status: 'Upcoming 2026' | 'Ongoing' | 'Scheduled' | 'Completed'
+  venue?: string
+  bannerImage?: string
+  status: 'Upcoming 2027' | 'Upcoming 2026' | 'Ongoing' | 'Scheduled' | 'Completed'
 }
 
 export interface SitePartner {
@@ -238,6 +249,20 @@ export const defaultSiteContent: SiteContent = {
       'Our vision is to build a generation that is curious, creative, knowledgeable, and passionate about research and scientific exploration. We aspire to make research more accessible and familiar to students and people from different backgrounds, encouraging them to explore new possibilities, challenge existing ideas, and contribute to the advancement of knowledge.'
   },
   events: [
+    {
+      id: 'nyis-2027',
+      title: 'National Youth Innovation Summit 2027',
+      dateDisplay: { days: '5–6', monthYear: 'February 2027', duration: '2-Day Summit' },
+      category: 'National Summit & Olympiads',
+      uyfsrRole: 'Lead Organizer',
+      organizer: 'United Youth Forum of Science and Research (UYFSR) & DCGPSC Astronomy Club',
+      detailsNote: 'Venue: Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka',
+      venue: 'Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka, Bangladesh',
+      bannerImage: '/images/nyis-2027-banner.jpg',
+      description:
+        'A dynamic national platform bringing together aspiring innovators, young researchers, science enthusiasts, and creative minds across 10 Solo & Team segments — Astronomy & Astrophysics, Science, IQ & IT Olympiads, Art, Extempore Speech, Sci-Fi Writing, Project Display, Wall Magazine, and Photography.',
+      status: 'Upcoming 2027'
+    },
     {
       id: 'eclipse-2026',
       title: 'National Science Eclipse 2026',
@@ -803,6 +828,12 @@ class JsonDatabase {
         if (!this.cache.siteContent) {
           this.cache.siteContent = structuredClone(defaultSiteContent)
           changed = true
+        } else if (Array.isArray(this.cache.siteContent.events)) {
+          const hasNyis = this.cache.siteContent.events.some((ev) => ev.id === 'nyis-2027')
+          if (!hasNyis) {
+            this.cache.siteContent.events.unshift(structuredClone(defaultSiteContent.events[0]))
+            changed = true
+          }
         }
         if (changed) {
           await this.persist().catch(() => {})

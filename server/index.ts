@@ -1090,7 +1090,125 @@ app.post('/api/auth/forgot-password/reset', loginLimiter, async (req: Request, r
 // 2. REGISTRATION & STUDENT PIPELINE MODULE
 // ==========================================
 
-// Register Student / Cohort Applicant (Rate Limited & Sanitized)
+// ==========================================
+// 2. STRICT REGISTRATION & bKash / NAGAD PAYMENT VERIFICATION ENGINE
+// ==========================================
+const globalApplications: Application[] = []
+const globalUsedTrxIds = new Map<string, { trackingId: string; email: string; createdAt: string }>()
+
+function normalizeBdPhoneServer(raw?: string): string {
+  if (!raw) return ''
+  let cleaned = String(raw).replace(/[^\d+]/g, '')
+  if (cleaned.startsWith('+880')) cleaned = '0' + cleaned.slice(4)
+  else if (cleaned.startsWith('880')) cleaned = '0' + cleaned.slice(3)
+  else if (cleaned.startsWith('+88')) cleaned = cleaned.slice(3)
+  return cleaned.replace(/\D/g, '')
+}
+
+function validateMfsPaymentServer(
+  rawMethod?: string,
+  rawPhone?: string,
+  rawTrxId?: string
+): { valid: true; method: 'bkash' | 'nagad'; phone: string; trxId: string } | { valid: false; error: string } {
+  const method = (rawMethod || 'bkash').toLowerCase().trim()
+  if (method !== 'bkash' && method !== 'nagad') {
+    return { valid: false, error: 'Unsupported payment method. Please pay via bKash or Nagad.' }
+  }
+
+  const phone = normalizeBdPhoneServer(rawPhone)
+  if (!phone || phone.length !== 11 || !/^01[3-9]\d{8}$/.test(phone)) {
+    return {
+      valid: false,
+      error: `Invalid ${method === 'bkash' ? 'bKash' : 'Nagad'} sender mobile number. Must be 11 digits (013–019).`
+    }
+  }
+
+  const trxId = (rawTrxId || '').trim().toUpperCase().replace(/\s+/g, '')
+  if (!trxId) {
+    return {
+      valid: false,
+      error: `${method === 'bkash' ? 'bKash' : 'Nagad'} Transaction ID (TrxID) is strictly required.`
+    }
+  }
+
+  if (!/^[A-Z0-9]+$/.test(trxId)) {
+    return {
+      valid: false,
+      error: 'Transaction ID (TrxID) must contain uppercase letters and numbers only.'
+    }
+  }
+
+  const fraudPatterns = [
+    /^(.)\1+$/,
+    /^(012345|123456|987654|ABCDEF|QWERTY)/,
+    /(TEST|FAKE|DEMO|DUMMY|SAMPLE|NULL|NONE|ADMIN)/
+  ]
+  if (fraudPatterns.some((rx) => rx.test(trxId))) {
+    return {
+      valid: false,
+      error: 'Rejected: Transaction ID looks like a placeholder or test string. Please provide your genuine SMS TrxID.'
+    }
+  }
+
+  if (method === 'bkash') {
+    if (trxId.length !== 10 || !(/[A-Z]/.test(trxId) && /\d/.test(trxId))) {
+      return {
+        valid: false,
+        error: 'Invalid bKash TrxID format. Genuine bKash TrxIDs are strictly 10 uppercase alphanumeric characters containing both letters and digits (e.g. BL72KX91PA).'
+      }
+    }
+  } else {
+    if (trxId.length < 8 || trxId.length > 12 || !/\d/.test(trxId)) {
+      return {
+        valid: false,
+        error: 'Invalid Nagad TrxID format. Must be 8–12 alphanumeric characters containing digits.'
+      }
+    }
+  }
+
+  return { valid: true, method, phone, trxId }
+}
+
+// Public Real-Time bKash / Nagad TrxID Pre-Verification (Format + Anti-Fraud + Duplicate Replay Guard)
+app.post('/api/payments/verify-trx', publicFormLimiter, async (req: Request, res: Response) => {
+  try {
+    const { mfsMethod, mfsPhone, mfsTrxId } = req.body || {}
+    const check = validateMfsPaymentServer(mfsMethod, mfsPhone, mfsTrxId)
+    if (!check.valid) {
+      return res.status(400).json({ valid: false, error: check.error })
+    }
+
+    const apps = await db.get('applications')
+    const combined = [...globalApplications, ...apps]
+    const duplicate =
+      globalUsedTrxIds.has(check.trxId) ||
+      combined.some(
+        (a) =>
+          a.mfsTrxId &&
+          a.mfsTrxId.trim().toUpperCase() === check.trxId &&
+          a.status !== 'rejected' &&
+          a.paymentStatus !== 'rejected'
+      )
+
+    if (duplicate) {
+      return res.status(409).json({
+        valid: false,
+        error: `Duplicate Payment Blocked: Transaction ID "${check.trxId}" has already been used for another registration. Each participant must submit a unique ${check.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID.`
+      })
+    }
+
+    return res.json({
+      valid: true,
+      cleanedTrxId: check.trxId,
+      normalizedPhone: check.phone,
+      message: `${check.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID ${check.trxId} passed strict format & uniqueness verification.`
+    })
+  } catch {
+    return res.status(500).json({ valid: false, error: 'Failed to verify transaction ID.' })
+  }
+})
+
+// Register Student / Cohort Applicant (Rate Limited, Sanitized & Strict bKash/Nagad Verification)
 app.post('/api/register', publicFormLimiter, async (req: Request, res: Response) => {
   try {
     const {
@@ -1100,6 +1218,10 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       institution,
       program,
       category,
+      participantCategory,
+      segments,
+      teamName,
+      teamMembers,
       notes,
       voucherCode,
       mfsMethod,
@@ -1115,72 +1237,134 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       return res.status(400).json({ error: 'Candidate name must be between 2 and 120 characters.' })
     }
 
+    const cleanEmail = email.trim().toLowerCase()
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email.trim()) || email.trim().length > 120) {
+    if (!emailRegex.test(cleanEmail) || cleanEmail.length > 120) {
       return res.status(400).json({ error: 'Please enter a valid email address (name@domain.com).' })
     }
 
     // Strict BD Phone Validation
-    let sanitizedPhone = phone ? String(phone).replace(/[^\d+]/g, '') : ''
-    if (sanitizedPhone.startsWith('+880')) sanitizedPhone = '0' + sanitizedPhone.slice(4)
-    else if (sanitizedPhone.startsWith('880')) sanitizedPhone = '0' + sanitizedPhone.slice(3)
-    else if (sanitizedPhone.startsWith('+88')) sanitizedPhone = sanitizedPhone.slice(3)
-    sanitizedPhone = sanitizedPhone.replace(/\D/g, '')
-
-    if (sanitizedPhone) {
-      if (sanitizedPhone.length !== 11 || !/^01[3-9]\d{8}$/.test(sanitizedPhone)) {
-        return res.status(400).json({
-          error: 'Invalid Bangladeshi mobile number. Must be 11 digits starting with 013-019.'
-        })
-      }
+    const sanitizedPhone = normalizeBdPhoneServer(phone || mfsPhone)
+    if (!sanitizedPhone || sanitizedPhone.length !== 11 || !/^01[3-9]\d{8}$/.test(sanitizedPhone)) {
+      return res.status(400).json({
+        error: 'Invalid Bangladeshi mobile number. Must be 11 digits starting with 013-019.'
+      })
     }
 
-    const trackingId = `UYFSR-APP-2026-${Math.floor(100000 + Math.random() * 900000)}`
-    let referredBy: string | undefined = undefined
-    let paymentStatus: 'paid' | 'waived' = 'paid'
+    // Strict bKash / Nagad Payment & TrxID Validation
+    const mfsCheck = validateMfsPaymentServer(mfsMethod, mfsPhone || sanitizedPhone, mfsTrxId)
+    if (!mfsCheck.valid) {
+      return res.status(400).json({ error: mfsCheck.error })
+    }
 
-    // Check voucher if provided
-    if (voucherCode) {
+    const cleanProgram = (program || 'National Youth Innovation Summit 2027').trim().slice(0, 150)
+
+    // Duplicate Replay Protection: Check both TrxID reuse and duplicate Email+Program registration
+    const existingApps = await db.get('applications')
+    const allApps = [...globalApplications, ...existingApps]
+
+    const trxDuplicate =
+      globalUsedTrxIds.has(mfsCheck.trxId) ||
+      allApps.some(
+        (a) =>
+          a.mfsTrxId &&
+          a.mfsTrxId.trim().toUpperCase() === mfsCheck.trxId &&
+          a.status !== 'rejected' &&
+          a.paymentStatus !== 'rejected'
+      )
+
+    if (trxDuplicate) {
+      return res.status(409).json({
+        error: `Duplicate Payment Rejected: Transaction ID "${mfsCheck.trxId}" has already been submitted in the UYFSR registry. Please enter your own unique ${mfsCheck.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID.`
+      })
+    }
+
+    const emailProgramDup = allApps.find(
+      (a) =>
+        a.email.toLowerCase() === cleanEmail &&
+        a.program.toLowerCase() === cleanProgram.toLowerCase() &&
+        a.status !== 'rejected'
+    )
+    if (emailProgramDup) {
+      return res.status(409).json({
+        error: `This email (${cleanEmail}) is already registered for "${cleanProgram}" (Tracking ID: ${emailProgramDup.trackingId}). Contact the secretariat if you need to modify your entry.`
+      })
+    }
+
+    const yearTag = cleanProgram.includes('2027') ? '2027' : '2026'
+    const trackingId = `UYFSR-APP-${yearTag}-${Math.floor(100000 + Math.random() * 900000)}`
+    let referredBy: string | undefined = undefined
+    let paymentAmount = 350
+    let cleanVoucher: string | undefined = undefined
+
+    // Check Executive Referral Voucher (20% Discount — does NOT waive mandatory bKash fee)
+    if (voucherCode && typeof voucherCode === 'string' && voucherCode.trim()) {
+      const upperCode = voucherCode.trim().toUpperCase().slice(0, 50)
       const vouchers = await db.get('vouchers')
-      const v = vouchers.find((item) => item.code.toUpperCase() === voucherCode.trim().toUpperCase())
+      const v = vouchers.find((item) => item.code.toUpperCase() === upperCode)
       if (v && v.usedCount < v.maxUses) {
+        cleanVoucher = upperCode
         referredBy = `${v.createdBy} (${v.creatorRole})`
-        paymentStatus = 'waived'
+        paymentAmount = 280 // 20% Executive Referral Discount applied (৳350 -> ৳280)
         v.usedCount += 1
         if (!v.redemptions) v.redemptions = []
         v.redemptions.push({
           applicantId: trackingId,
           name: name.trim().slice(0, 120),
-          email: email.trim().toLowerCase().slice(0, 120),
-          program: program ? String(program).slice(0, 120) : 'National Science Eclipse 2026',
+          email: cleanEmail.slice(0, 120),
+          program: cleanProgram,
           usedAt: new Date().toISOString()
         })
         await db.set('vouchers', vouchers)
       }
     }
 
+    const cleanSegments = Array.isArray(segments)
+      ? segments.map((s) => String(s).trim().slice(0, 100)).filter(Boolean).slice(0, 10)
+      : undefined
+
+    // Tamper-Evident Cryptographic Payment Audit Fingerprint (HMAC-SHA256)
+    const paymentAuditHash = crypto
+      .createHmac('sha256', SESSION_SECRET)
+      .update(`${trackingId}|${mfsCheck.method}|${mfsCheck.phone}|${mfsCheck.trxId}|${paymentAmount}`)
+      .digest('hex')
+      .slice(0, 16)
+      .toUpperCase()
+
     const newApp: Application = {
-      id: `app-${Date.now()}`,
+      id: `app-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
       trackingId,
       name: name.trim().slice(0, 120),
-      email: email.trim().toLowerCase().slice(0, 120),
-      phone: sanitizedPhone || undefined,
+      email: cleanEmail.slice(0, 120),
+      phone: sanitizedPhone,
       institution: (institution || 'Independent Candidate').trim().slice(0, 150),
-      program: (program || 'National Science Eclipse 2026').trim().slice(0, 150),
-      category: category ? String(category).trim().slice(0, 100) : undefined,
+      program: cleanProgram,
+      category: category ? String(category).trim().slice(0, 100) : participantCategory ? String(participantCategory).trim().slice(0, 100) : undefined,
+      participantCategory: participantCategory ? String(participantCategory).trim().slice(0, 100) : undefined,
+      segments: cleanSegments,
+      teamName: teamName ? String(teamName).trim().slice(0, 120) : undefined,
+      teamMembers: teamMembers ? String(teamMembers).trim().slice(0, 300) : undefined,
       notes: notes ? String(notes).trim().slice(0, 1000) : undefined,
-      voucherCode: voucherCode ? String(voucherCode).trim().slice(0, 50) : undefined,
+      voucherCode: cleanVoucher,
       referredBy,
-      mfsMethod: mfsMethod ? String(mfsMethod).trim().slice(0, 20) : (paymentStatus === 'waived' ? 'waiver' : 'bkash'),
-      mfsPhone: mfsPhone ? String(mfsPhone).replace(/[^\d+]/g, '').slice(0, 20) : undefined,
-      mfsTrxId: mfsTrxId ? String(mfsTrxId).trim().slice(0, 50) : (paymentStatus === 'waived' ? 'WAIVED_OFFICIAL' : undefined),
+      mfsMethod: mfsCheck.method,
+      mfsPhone: mfsCheck.phone,
+      mfsTrxId: mfsCheck.trxId,
+      paymentAmount,
+      paymentAuditHash,
       status: 'submitted',
-      paymentStatus,
+      paymentStatus: 'pending_verification',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     }
 
     await db.insert('applications', newApp)
+    globalApplications.unshift(newApp)
+    globalUsedTrxIds.set(mfsCheck.trxId, {
+      trackingId,
+      email: cleanEmail,
+      createdAt: newApp.createdAt
+    })
 
     // Trigger Automated Email Dispatch to applicant
     sendRegistrationEmail(newApp).catch((err) => {
@@ -1190,8 +1374,9 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     return res.status(201).json({
       success: true,
       trackingId,
+      paymentAuditHash,
       application: newApp,
-      message: 'Registration logged successfully. Confirmation email dispatched from uyfsr.org@gmail.com.'
+      message: `Registration logged! ${mfsCheck.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID ${mfsCheck.trxId} recorded for executive ledger verification.`
     })
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to process registration.' })
@@ -1340,10 +1525,81 @@ app.get('/api/applications', async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Authentication required to access applicant directory.' })
   }
   const apps = await db.get('applications')
-  const sorted = [...apps].sort(
+  const uniqueMap = new Map<string, Application>()
+  for (const a of [...globalApplications, ...apps]) {
+    if (!uniqueMap.has(a.id)) uniqueMap.set(a.id, a)
+  }
+  const sorted = Array.from(uniqueMap.values()).sort(
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
   )
   return res.json({ applications: sorted })
+})
+
+// Executive / CEO: Verify or Reject bKash / Nagad Payment TrxID
+app.post('/api/applications/:id/verify-payment', async (req: Request, res: Response) => {
+  try {
+    const officer = await getAuthOfficer(req)
+    if (!officer) {
+      return res.status(401).json({ error: 'Authentication required to verify payments.' })
+    }
+
+    const { id } = req.params
+    const { action, note } = req.body || {}
+    if (action !== 'verify' && action !== 'reject') {
+      return res.status(400).json({ error: 'Action must be "verify" or "reject".' })
+    }
+
+    const rawId = decodeURIComponent(id).trim()
+    const apps = await db.get('applications')
+    const appIndex = apps.findIndex((a) => a.id === rawId || a.trackingId === rawId)
+    const gIndex = globalApplications.findIndex((a) => a.id === rawId || a.trackingId === rawId)
+
+    if (appIndex === -1 && gIndex === -1) {
+      return res.status(404).json({ error: 'Application not found in registry.' })
+    }
+
+    const target = appIndex !== -1 ? apps[appIndex] : globalApplications[gIndex]
+    const prevStatus = target.status
+
+    if (action === 'verify') {
+      target.paymentStatus = 'paid'
+      target.status = target.status === 'approved' ? 'approved' : 'payment_verified'
+      target.mfsVerifiedBy = officer.name
+      target.mfsVerifiedAt = new Date().toISOString()
+      target.paymentNote = note ? String(note).trim().slice(0, 300) : `Verified by ${officer.name}`
+    } else {
+      target.paymentStatus = 'rejected'
+      target.status = 'rejected'
+      target.mfsVerifiedBy = officer.name
+      target.mfsVerifiedAt = new Date().toISOString()
+      target.paymentNote = note ? String(note).trim().slice(0, 300) : `Flagged invalid TrxID by ${officer.name}`
+      if (target.mfsTrxId) {
+        globalUsedTrxIds.delete(target.mfsTrxId.trim().toUpperCase())
+      }
+    }
+    target.updatedAt = new Date().toISOString()
+
+    if (appIndex !== -1) {
+      apps[appIndex] = target
+      await db.set('applications', apps)
+    }
+    if (gIndex !== -1) {
+      globalApplications[gIndex] = target
+    }
+
+    sendStatusUpdateEmail(target, prevStatus).catch(() => null)
+
+    return res.json({
+      success: true,
+      message:
+        action === 'verify'
+          ? `Payment TrxID ${target.mfsTrxId || ''} verified by ${officer.name}. Confirmation dispatched.`
+          : `Payment TrxID ${target.mfsTrxId || ''} rejected and flagged by ${officer.name}.`,
+      application: target
+    })
+  } catch {
+    return res.status(500).json({ error: 'Failed to update payment verification status.' })
+  }
 })
 
 // Update Application Status & Dispatch Email Alert (PROTECTED: Authorized Executive Access Only)

@@ -19,8 +19,9 @@ import {
 import { sounds } from '../lib/audio'
 import confetti from 'canvas-confetti'
 import { toast } from 'sonner'
-import { apiRegisterStudent, apiVerifyVoucher } from '../lib/api'
+import { apiRegisterStudent, apiVerifyVoucher, apiVerifyPaymentTrx } from '../lib/api'
 import { isValidBdPhone, isValidEmail, isValidName, isValidTrxId } from '../lib/validation'
+import { NYIS_2027_EVENT } from '../data/nyis2027'
 
 interface RegistrationPageProps {
   onBackToHome: () => void
@@ -34,15 +35,21 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     email: '',
     phone: '',
     institution: '',
-    program: 'National Science Eclipse 2026',
+    program: 'National Youth Innovation Summit 2027',
+    participantCategory: 'Higher Secondary Category (Classes 11–University)',
+    teamName: '',
+    teamMembers: '',
     notes: '',
     voucherCode: ''
   })
+  const [selectedSegments, setSelectedSegments] = useState<string[]>(['Science Olympiad'])
 
   // Payment states
   const [mfsMethod, setMfsMethod] = useState<'bkash' | 'nagad'>('bkash')
   const [mfsPhone, setMfsPhone] = useState('')
   const [mfsTrxId, setMfsTrxId] = useState('')
+  const [trxPreCheck, setTrxPreCheck] = useState<{ status: 'idle' | 'checking' | 'valid' | 'error'; message?: string }>({ status: 'idle' })
+  const [paymentError, setPaymentError] = useState<string | null>(null)
   const [voucherApplied, setVoucherApplied] = useState<{
     code: string
     referrer: string
@@ -50,8 +57,49 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
   } | null>(null)
 
   const [serverTrackingId, setServerTrackingId] = useState('')
+  const [paymentAuditHash, setPaymentAuditHash] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [copiedNumber, setCopiedNumber] = useState(false)
+
+  const isNyisSelected = formData.program === 'National Youth Innovation Summit 2027'
+  const hasTeamSegment = selectedSegments.some((title) =>
+    NYIS_2027_EVENT.segments.some((s) => s.title === title && s.type === 'Team')
+  )
+
+  const toggleSegment = (title: string) => {
+    sounds.playClick()
+    setSelectedSegments((prev) =>
+      prev.includes(title) ? prev.filter((item) => item !== title) : [...prev, title]
+    )
+  }
+
+  const handleVerifyTrxLive = async () => {
+    setPaymentError(null)
+    const phoneCheck = isValidBdPhone(mfsPhone)
+    if (!phoneCheck.valid) {
+      setTrxPreCheck({ status: 'error', message: phoneCheck.error || 'Enter a valid 11-digit mobile number first.' })
+      return
+    }
+    const trxCheck = isValidTrxId(mfsTrxId, mfsMethod)
+    if (!trxCheck.valid) {
+      setTrxPreCheck({ status: 'error', message: trxCheck.error })
+      return
+    }
+    setTrxPreCheck({ status: 'checking', message: 'Cross-checking TrxID in UYFSR registry...' })
+    const res = await apiVerifyPaymentTrx({
+      mfsMethod,
+      mfsPhone: phoneCheck.normalized,
+      mfsTrxId: trxCheck.cleaned
+    })
+    if (res.valid) {
+      sounds.playSuccess()
+      setTrxPreCheck({ status: 'valid', message: res.message })
+    } else {
+      sounds.playClick()
+      setTrxPreCheck({ status: 'error', message: res.error })
+      setPaymentError(res.error || 'Transaction verification failed.')
+    }
+  }
 
   const handleCopyNumber = () => {
     navigator.clipboard.writeText('01911287501')
@@ -125,42 +173,77 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       }
     }
 
+    if (isNyisSelected && selectedSegments.length === 0) {
+      sounds.playClick()
+      toast.error('Please select at least one competition segment for National Youth Innovation Summit 2027.')
+      return
+    }
+
     sounds.playClick()
 
     // Pre-fill MFS phone with the applicant's contact phone if provided
     if (formData.phone.trim() && !mfsPhone) {
       setMfsPhone(formData.phone.trim())
     }
+    setPaymentError(null)
+    setTrxPreCheck({ status: 'idle' })
     setStep('payment')
   }
 
   const handleFinalSubmission = async () => {
-    // STRICTLY enforce 11-digit BD mobile number and mandatory TrxID for all payments
+    setPaymentError(null)
+
+    // STRICTLY enforce 11-digit BD mobile number and mandatory method-specific TrxID
     const phoneCheck = isValidBdPhone(mfsPhone)
     if (!phoneCheck.valid) {
       sounds.playClick()
-      toast.error(phoneCheck.error || `Please enter a valid 11-digit ${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} account number.`)
+      const msg = phoneCheck.error || `Please enter a valid 11-digit ${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} account number.`
+      setPaymentError(msg)
+      toast.error(msg)
       return
     }
 
-    const trxCheck = isValidTrxId(mfsTrxId)
+    const trxCheck = isValidTrxId(mfsTrxId, mfsMethod)
     if (!trxCheck.valid) {
       sounds.playClick()
-      toast.error(trxCheck.error || 'Transaction ID (TrxID) is strictly required.')
+      const msg = trxCheck.error || 'Valid Transaction ID (TrxID) is strictly required.'
+      setPaymentError(msg)
+      toast.error(msg)
       return
     }
 
     setIsSubmitting(true)
-    const effectivePhone = isValidBdPhone(mfsPhone).normalized
-    const effectiveTrxId = mfsTrxId.trim().toUpperCase()
+    const effectivePhone = phoneCheck.normalized
+    const effectiveTrxId = trxCheck.cleaned
 
     try {
+      // Step 1: Real-time backend TrxID anti-fraud & duplicate check
+      const preCheck = await apiVerifyPaymentTrx({
+        mfsMethod,
+        mfsPhone: effectivePhone,
+        mfsTrxId: effectiveTrxId
+      })
+      if (!preCheck.valid) {
+        sounds.playClick()
+        const msg = preCheck.error || 'Transaction ID verification failed.'
+        setPaymentError(msg)
+        setTrxPreCheck({ status: 'error', message: msg })
+        toast.error(msg)
+        return
+      }
+
+      // Step 2: Persist verified registration to central backend
       const res = await apiRegisterStudent({
         name: formData.name.trim(),
         email: formData.email.trim(),
         phone: effectivePhone,
         institution: formData.institution.trim() || 'Independent Scholar',
         program: formData.program,
+        category: isNyisSelected ? formData.participantCategory : undefined,
+        participantCategory: isNyisSelected ? formData.participantCategory : undefined,
+        segments: isNyisSelected ? selectedSegments : undefined,
+        teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
+        teamMembers: isNyisSelected && hasTeamSegment ? formData.teamMembers.trim() : undefined,
         notes: formData.notes,
         voucherCode: voucherApplied ? voucherApplied.code : undefined,
         mfsMethod,
@@ -169,6 +252,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       })
 
       setServerTrackingId(res.trackingId)
+      setPaymentAuditHash(res.paymentAuditHash || '')
       sounds.playSuccess()
       confetti({
         particleCount: 60,
@@ -178,13 +262,12 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       })
 
       setStep('success')
-      toast.success(res.message || "Application and cohort enrolment verified successfully!")
-    } catch {
-      const fallbackId = `UYFSR-APP-2026-${Math.floor(100000 + Math.random() * 900000)}`
-      setServerTrackingId(fallbackId)
-      sounds.playSuccess()
-      setStep('success')
-      toast.success("Application and cohort enrolment logged successfully!")
+      toast.success(res.message || 'Application and bKash/Nagad transaction logged for verification!')
+    } catch (err: any) {
+      sounds.playClick()
+      const msg = err?.message || 'Registration could not be verified. Please check your bKash/Nagad TrxID and try again.'
+      setPaymentError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
@@ -457,6 +540,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                           onChange={(e) => setFormData({ ...formData, program: e.target.value })}
                           className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none cursor-pointer"
                         >
+                          <option value="National Youth Innovation Summit 2027">National Youth Innovation Summit 2027 (5–6 Feb 2027)</option>
                           <option value="National Science Eclipse 2026">National Science Eclipse 2026</option>
                           <option value="Junior Talent Award – Season 1">Junior Talent Award – Season 1</option>
                           <option value="Junior Startup Challenge">Junior Startup Challenge</option>
@@ -464,6 +548,108 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                         </select>
                       </div>
                     </div>
+
+                    {/* NYIS 2027 Category & Official Competition Segments Selector */}
+                    {isNyisSelected && (
+                      <div className="p-4 bg-[#f7f7f5] border border-[#dcdcd8] space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5e0] pb-2.5">
+                          <div>
+                            <div className="text-[12px] font-bold uppercase tracking-wider text-[#0c7866]">
+                              NYIS 2027 · Bishwo Shahitto Kendro, Dhaka
+                            </div>
+                            <div className="text-[12.5px] text-[#2b2b28]">
+                              5–6 February 2027 · Select your category and competition segment(s)
+                            </div>
+                          </div>
+                          <span className="text-[11.5px] font-semibold bg-[#0c7866]/10 text-[#064e43] px-2.5 py-1">
+                            {selectedSegments.length} Selected
+                          </span>
+                        </div>
+
+                        <div>
+                          <label className="block text-[13px] font-medium text-[#111111] mb-1.5">
+                            Participant Category *
+                          </label>
+                          <select
+                            value={formData.participantCategory}
+                            onChange={(e) => setFormData({ ...formData, participantCategory: e.target.value })}
+                            className="w-full px-3 py-2 text-[13.5px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer"
+                          >
+                            <option value="Secondary Category (Classes 6–10)">Secondary Category (Classes 6–10)</option>
+                            <option value="Higher Secondary Category (Classes 11–University)">Higher Secondary Category (Classes 11–University)</option>
+                            <option value="Open Category">Open Category</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[13px] font-medium text-[#111111] mb-2">
+                            Official Competition Segments * (Choose one or more)
+                          </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {NYIS_2027_EVENT.segments.map((seg) => {
+                              const checked = selectedSegments.includes(seg.title)
+                              return (
+                                <button
+                                  key={seg.id}
+                                  type="button"
+                                  onClick={() => toggleSegment(seg.title)}
+                                  className={`p-2.5 text-left border transition-colors cursor-pointer flex items-start justify-between gap-2 ${
+                                    checked
+                                      ? 'border-[#0c7866] bg-[#0c7866]/10 text-[#111111]'
+                                      : 'border-[#dcdcd8] bg-white text-[#2b2b28] hover:border-[#111111]'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-[12.5px] font-semibold leading-snug">
+                                      {seg.num}. {seg.title}
+                                    </div>
+                                    <div className="text-[11px] text-[#2b2b28]/70 mt-0.5">
+                                      {seg.type} · {seg.eligibility}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`w-4 h-4 shrink-0 mt-0.5 border flex items-center justify-center text-[10px] font-bold ${
+                                      checked ? 'bg-[#0c7866] border-[#0c7866] text-white' : 'border-[#b8b8b0] bg-white'
+                                    }`}
+                                  >
+                                    {checked ? '✓' : ''}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        {hasTeamSegment && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#e5e5e0]">
+                            <div>
+                              <label className="block text-[12.5px] font-medium text-[#111111] mb-1">
+                                Team Name (for Team Segments)
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="e.g. Quantum Pioneers"
+                                value={formData.teamName}
+                                onChange={(e) => setFormData({ ...formData, teamName: e.target.value })}
+                                className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[12.5px] font-medium text-[#111111] mb-1">
+                                Teammate Name(s)
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="Comma-separated teammate names"
+                                value={formData.teamMembers}
+                                onChange={(e) => setFormData({ ...formData, teamMembers: e.target.value })}
+                                className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Voucher Input */}
                     <div className="p-4 bg-[#f7f7f5] border border-[#ecece9] space-y-2">
@@ -604,21 +790,9 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                       <label className="text-[14px] font-medium text-[#111111]">
                         Your sender {mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} account number *
                       </label>
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sounds.playClick()
-                            setMfsPhone('01712345678')
-                          }}
-                          className="text-[12px] text-[#0c7866] hover:underline cursor-pointer font-medium"
-                        >
-                          Use demo: 01712-345678
-                        </button>
-                        <span className="text-[12px] text-[#2b2b28]/70">
-                          {mfsPhone ? `${mfsPhone.length}/11` : '11 digits'}
-                        </span>
-                      </div>
+                      <span className="text-[12px] text-[#2b2b28]/70">
+                        {mfsPhone ? `${mfsPhone.length}/11` : '11 digits'}
+                      </span>
                     </div>
                     <div className="relative">
                       <input
@@ -655,35 +829,65 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                   </div>
 
                   <div>
-                    <div className="mb-1.5">
+                    <div className="flex items-center justify-between mb-1.5 gap-2">
                       <label className="text-[14px] font-medium text-[#111111] flex items-center gap-1.5">
-                        <span>Transaction ID (TrxID)</span>
-                        <span className="text-red-600 font-bold">* (Required)</span>
+                        <span>{mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} Transaction ID (TrxID)</span>
+                        <span className="text-red-600 font-bold">* (Strict)</span>
                       </label>
+                      <span className="text-[11.5px] font-mono text-[#2b2b28]/70">
+                        {mfsMethod === 'bkash' ? `${mfsTrxId.length}/10 chars` : `${mfsTrxId.length}/8-12 chars`}
+                      </span>
                     </div>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. BL72KX91PA (bKash TrxID)"
-                      value={mfsTrxId}
-                      onChange={(e) => setMfsTrxId(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
-                      className={`w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border text-[#111111] outline-none uppercase ${
-                        mfsTrxId && isValidTrxId(mfsTrxId).valid
-                          ? 'border-[#0c7866] bg-[#0c7866]/5'
-                          : mfsTrxId && !isValidTrxId(mfsTrxId).valid
-                          ? 'border-amber-500'
-                          : 'border-[#ecece9] focus:border-[#111111]'
-                      }`}
-                    />
-                    {mfsTrxId && !isValidTrxId(mfsTrxId).valid && (
-                      <p className="text-[12px] text-amber-600 mt-1">
-                        ⚠ {isValidTrxId(mfsTrxId).error}
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        required
+                        maxLength={mfsMethod === 'bkash' ? 10 : 12}
+                        placeholder={mfsMethod === 'bkash' ? 'e.g. BL72KX91PA (Exact 10-char bKash TrxID)' : 'e.g. 72KX91PA (8-12 char Nagad TrxID)'}
+                        value={mfsTrxId}
+                        onChange={(e) => {
+                          setMfsTrxId(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())
+                          setTrxPreCheck({ status: 'idle' })
+                          setPaymentError(null)
+                        }}
+                        className={`flex-1 px-3.5 py-2.5 text-[14px] font-mono bg-[#f7f7f5] border text-[#111111] outline-none uppercase ${
+                          trxPreCheck.status === 'valid' || (mfsTrxId && isValidTrxId(mfsTrxId, mfsMethod).valid)
+                            ? 'border-[#0c7866] bg-[#0c7866]/5'
+                            : trxPreCheck.status === 'error' || (mfsTrxId && !isValidTrxId(mfsTrxId, mfsMethod).valid)
+                            ? 'border-red-500 bg-red-50/30'
+                            : 'border-[#ecece9] focus:border-[#111111]'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleVerifyTrxLive}
+                        disabled={trxPreCheck.status === 'checking' || !mfsTrxId}
+                        className="px-4 py-2.5 bg-[#111111] hover:bg-[#0c7866] text-white text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        {trxPreCheck.status === 'checking' ? 'Checking...' : 'Verify TrxID'}
+                      </button>
+                    </div>
+                    {mfsTrxId && !isValidTrxId(mfsTrxId, mfsMethod).valid && (
+                      <p className="text-[12px] text-red-600 mt-1.5 font-medium">
+                        ⚠ {isValidTrxId(mfsTrxId, mfsMethod).error}
                       </p>
                     )}
-                    {mfsTrxId && isValidTrxId(mfsTrxId).valid && (
-                      <p className="text-[12px] text-[#064e43] mt-1 flex items-center gap-1 font-medium">
-                        <span>✓ Valid Transaction ID format</span>
+                    {trxPreCheck.status === 'valid' && (
+                      <p className="text-[12px] text-[#064e43] mt-1.5 flex items-center gap-1 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{trxPreCheck.message}</span>
                       </p>
+                    )}
+                    {trxPreCheck.status === 'error' && (
+                      <p className="text-[12px] text-red-600 mt-1.5 font-semibold">
+                        ✕ {trxPreCheck.message}
+                      </p>
+                    )}
+                    {paymentError && trxPreCheck.status !== 'error' && (
+                      <div className="mt-2.5 p-3 bg-red-50 border border-red-300 text-red-800 text-[12.5px] font-medium flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                        <span>{paymentError}</span>
+                      </div>
                     )}
                   </div>
 
@@ -724,11 +928,16 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
 
             <div className="space-y-2">
               <span className="text-[12px] uppercase font-bold tracking-wider text-[#064e43] bg-[#0c7866]/10 px-3 py-1 inline-block">
-                UYFSR REGISTRY CONFIRMATION · 2026
+                UYFSR REGISTRY CONFIRMATION · {isNyisSelected ? '2027' : '2026'}
               </span>
               <h2 className="font-serif text-3xl font-bold text-[#111111]">
-                Application & Payment Received
+                Application &amp; Payment Logged
               </h2>
+              {paymentAuditHash && (
+                <div className="text-[12px] font-mono text-[#064e43] bg-[#f7f7f5] border border-[#dcdcd8] px-3 py-1.5 inline-block mt-1">
+                  Audit Hash: <strong>{paymentAuditHash}</strong> · Pending Executive bKash SMS Verification
+                </div>
+              )}
               <p className="text-[15px] text-[#2b2b28] max-w-lg mx-auto leading-relaxed">
                 Thank you, <strong className="text-[#111111]">{formData.name}</strong>. Your enrolment submission for <strong className="text-[#111111]">{formData.program}</strong> has been logged in the UYFSR central registry.
               </p>
