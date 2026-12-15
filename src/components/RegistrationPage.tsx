@@ -67,6 +67,10 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
   const [copiedNumber, setCopiedNumber] = useState(false)
 
   const isNyisSelected = formData.program === 'National Youth Innovation Summit 2027'
+  const segmentCount = isNyisSelected ? Math.max(1, selectedSegments.length) : 1
+  const baseFee = 350 * segmentCount
+  const payableAmount = voucherApplied ? Math.round(baseFee * 0.8) : baseFee
+  const discountAmount = baseFee - payableAmount
   const hasTeamSegment = selectedSegments.some((title) =>
     NYIS_2027_EVENT.segments.some((s) => s.title === title && s.type === 'Team')
   )
@@ -771,7 +775,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                         disabled={isSubmitting}
                         className="w-full py-3.5 bg-[#0c7866] hover:bg-[#095f51] text-white text-[14px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                       >
-                        <span>{isSubmitting ? 'Registering with Council...' : voucherApplied ? 'Proceed to Discounted Fee (৳280 BDT · 20% OFF)' : 'Proceed to Registration Fee (৳350 BDT)'}</span>
+                        <span>
+                          {isSubmitting
+                            ? 'Registering with Council...'
+                            : voucherApplied
+                            ? `Proceed to Discounted Fee (৳${payableAmount} BDT · ${segmentCount} segment${segmentCount > 1 ? 's' : ''} · 20% OFF)`
+                            : `Proceed to Registration Fee (৳${payableAmount} BDT · ${segmentCount} segment${segmentCount > 1 ? 's' : ''})`}
+                        </span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -795,18 +805,20 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
 
                   <div className="p-4 bg-[#f7f7f5] border border-[#ecece9] flex flex-col sm:flex-row justify-between sm:items-center gap-3">
                     <div>
-                      <div className="text-[12px] text-[#2b2b28] uppercase font-medium">Total Payable</div>
+                      <div className="text-[12px] text-[#2b2b28] uppercase font-medium">
+                        Total Payable ({segmentCount} segment{segmentCount > 1 ? 's' : ''} × ৳350)
+                      </div>
                       <div className="flex items-baseline gap-2 mt-0.5">
                         <span className="text-3xl font-serif font-bold text-[#0c7866]">
-                          ৳{voucherApplied ? '280.00' : '350.00'} BDT
+                          ৳{payableAmount}.00 BDT
                         </span>
                         {voucherApplied && (
-                          <span className="text-[14px] text-gray-500 line-through">৳350.00</span>
+                          <span className="text-[14px] text-gray-500 line-through">৳{baseFee}.00</span>
                         )}
                       </div>
                       {voucherApplied && (
                         <div className="text-[12px] text-[#064e43] font-medium mt-1">
-                          ✓ 20% Executive Voucher Discount Applied (-৳70.00 BDT)
+                          ✓ 20% Executive Voucher Discount Applied (-৳{discountAmount}.00 BDT)
                         </div>
                       )}
                     </div>
@@ -1037,7 +1049,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                         mfsMethod === 'bkash' ? 'bg-[#D12053] hover:bg-[#b51844]' : 'bg-[#F7941D] hover:bg-[#d97c11]'
                       }`}
                     >
-                      {isSubmitting ? 'Logging Transaction...' : `Confirm ৳${voucherApplied ? '280' : '350'} via ${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'}`}
+                      {isSubmitting ? 'Logging Transaction...' : `Confirm ৳${payableAmount} via ${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'}`}
                     </button>
                   </div>
                 </div>

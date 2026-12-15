@@ -273,6 +273,7 @@ export type ApplicantStatus = 'Approved' | 'Reviewing' | 'Pending' | 'Rejected'
 
 interface Applicant {
   id: string
+  trackingId?: string
   name: string
   institution: string
   program: string
@@ -681,7 +682,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       'Mailed'
     ]
     const rows = filteredApplicants.map((a) => [
-      a.id,
+      a.trackingId || a.id,
       a.date,
       a.name,
       a.email || '',
@@ -748,6 +749,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           return {
             id,
+            trackingId: app.trackingId || id,
             name: app.name,
             institution: app.institution || 'Independent Candidate',
             program: app.program || 'National Science Eclipse 2026',
@@ -796,9 +798,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [currentProfile.name])
 
-  // Sync data on mount
+  // Sync data on mount & auto-refresh every 30s for live Executive Portal updates
   useEffect(() => {
     fetchBackendData()
+    const interval = window.setInterval(() => {
+      fetchBackendData()
+    }, 30000)
+    return () => window.clearInterval(interval)
   }, [fetchBackendData])
 
   // Re-sync when switching to applicants tab

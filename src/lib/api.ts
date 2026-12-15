@@ -344,15 +344,35 @@ export async function apiTrackApplication(trackingId: string) {
 
 // 3.1 List All Applications (Executive / Council Dashboard)
 export async function apiGetApplications(officerName?: string) {
-  const res = await fetch(`${BASE_URL}/applications`, {
-    headers: getAuthHeaders(officerName)
-  })
-  if (!res.ok) {
+  let localList: ApplicationRecord[] = []
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem('uyfsr_local_applications') : null
+    if (raw) localList = JSON.parse(raw)
+  } catch {}
+
+  try {
+    const res = await fetch(`${BASE_URL}/applications`, {
+      headers: getAuthHeaders(officerName)
+    })
+    if (res.ok) {
+      const data = await res.json()
+      const serverList = (data.applications || []) as ApplicationRecord[]
+      const map = new Map<string, ApplicationRecord>()
+      for (const item of [...serverList, ...localList]) {
+        const key = item.trackingId || item.id
+        if (!map.has(key)) map.set(key, item)
+      }
+      return Array.from(map.values()).sort(
+        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      )
+    }
+    if (localList.length > 0) return localList
     const err = await res.json().catch(() => ({ error: 'Failed to fetch applications' }))
     throw new Error(err.error || 'Failed to fetch applications')
+  } catch (err) {
+    if (localList.length > 0) return localList
+    throw err
   }
-  const data = await res.json()
-  return data.applications as ApplicationRecord[]
 }
 
 // 3.2 Update Application Status (Approve / Review / Reject)

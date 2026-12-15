@@ -1299,13 +1299,19 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       })
     }
 
+    const cleanSegments = Array.isArray(segments)
+      ? segments.map((s) => String(s).trim().slice(0, 100)).filter(Boolean).slice(0, 10)
+      : undefined
+
+    const segmentCount = cleanSegments && cleanSegments.length > 0 ? cleanSegments.length : 1
+    const baseFee = 350 * segmentCount
     const yearTag = cleanProgram.includes('2027') ? '2027' : '2026'
     const trackingId = `UYFSR-APP-${yearTag}-${Math.floor(100000 + Math.random() * 900000)}`
     let referredBy: string | undefined = undefined
-    let paymentAmount = 350
+    let paymentAmount = baseFee
     let cleanVoucher: string | undefined = undefined
 
-    // Check Executive Referral Voucher (20% Discount — does NOT waive mandatory bKash fee)
+    // Check Executive Referral Voucher (20% Discount per segment — does NOT waive mandatory bKash fee)
     if (voucherCode && typeof voucherCode === 'string' && voucherCode.trim()) {
       const upperCode = voucherCode.trim().toUpperCase().slice(0, 50)
       const vouchers = await db.get('vouchers')
@@ -1313,7 +1319,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       if (v && v.usedCount < v.maxUses) {
         cleanVoucher = upperCode
         referredBy = `${v.createdBy} (${v.creatorRole})`
-        paymentAmount = 280 // 20% Executive Referral Discount applied (৳350 -> ৳280)
+        paymentAmount = Math.round(baseFee * 0.8) // 20% Executive Referral Discount applied (e.g. ৳350 -> ৳280, ৳700 -> ৳560)
         v.usedCount += 1
         if (!v.redemptions) v.redemptions = []
         v.redemptions.push({
@@ -1326,10 +1332,6 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
         await db.set('vouchers', vouchers)
       }
     }
-
-    const cleanSegments = Array.isArray(segments)
-      ? segments.map((s) => String(s).trim().slice(0, 100)).filter(Boolean).slice(0, 10)
-      : undefined
 
     // Tamper-Evident Cryptographic Payment Audit Fingerprint (HMAC-SHA256)
     const paymentAuditHash = crypto
