@@ -6,9 +6,17 @@ import { apiSendContactInquiry } from '../lib/api'
 
 interface FooterProps {
   onOpenDonate?: () => void
+  onOpenLogin?: () => void
+  currentOfficer?: string | null
+  onOpenDashboard?: () => void
 }
 
-export const Footer: React.FC<FooterProps> = ({ onOpenDonate }) => {
+export const Footer: React.FC<FooterProps> = ({
+  onOpenDonate,
+  onOpenLogin,
+  currentOfficer,
+  onOpenDashboard
+}) => {
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
   const [message, setMessage] = useState('')
@@ -218,8 +226,21 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDonate }) => {
 
         {/* Bottom Metadata & Credits */}
         <div className="pt-8 text-[14px] text-[#ecece9]/85 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            © 2026 United Youth Forum of Science and Research (UYFSR). Established 30 May 2025.
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>© 2026 United Youth Forum of Science and Research (UYFSR). Established 30 May 2025.</span>
+            {(onOpenLogin || onOpenDashboard) && (
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playClick()
+                  if (currentOfficer && onOpenDashboard) onOpenDashboard()
+                  else onOpenLogin?.()
+                }}
+                className="text-[12px] text-[#ecece9]/45 hover:text-[#0c7866] transition-colors cursor-pointer underline underline-offset-4"
+              >
+                {currentOfficer ? 'Executive Workspace' : 'Executive Portal'}
+              </button>
+            )}
           </div>
           <div className="text-[13px] text-[#ecece9]/80">
             Footage: <a href="https://commons.wikimedia.org/wiki/File:Time-lapse_of_VLT.webm" target="_blank" rel="noreferrer" className="underline hover:text-white">“Time-lapse of VLT”</a> by European Southern Observatory (ESO), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline hover:text-white">CC BY 4.0</a>, via Wikimedia Commons.

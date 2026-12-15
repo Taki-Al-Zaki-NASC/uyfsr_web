@@ -37,6 +37,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     institution: '',
     program: 'National Youth Innovation Summit 2027',
     participantCategory: 'Higher Secondary Category (Classes 11–University)',
+    studentClass: '',
     teamName: '',
     teamMembers: '',
     notes: '',
@@ -173,6 +174,12 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       }
     }
 
+    if (isNyisSelected && !formData.studentClass.trim()) {
+      sounds.playClick()
+      toast.error('Please select your specific Class / Academic Level (Mandatory).')
+      return
+    }
+
     if (isNyisSelected && selectedSegments.length === 0) {
       sounds.playClick()
       toast.error('Please select at least one competition segment for National Youth Innovation Summit 2027.')
@@ -241,6 +248,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         program: formData.program,
         category: isNyisSelected ? formData.participantCategory : undefined,
         participantCategory: isNyisSelected ? formData.participantCategory : undefined,
+        studentClass: isNyisSelected ? formData.studentClass.trim() : undefined,
         segments: isNyisSelected ? selectedSegments : undefined,
         teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
         teamMembers: isNyisSelected && hasTeamSegment ? formData.teamMembers.trim() : undefined,
@@ -299,13 +307,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                 UYFSR
               </span>
               <span className="hidden sm:inline text-[13px] text-[#2b2b28]">
-                Program Registration 2026
+                NYIS 2027 Official Registration
               </span>
             </div>
           </div>
 
           <div className="text-[13px] text-[#2b2b28] font-medium">
-            2025–2026
+            5–6 Feb 2027
           </div>
         </div>
       </header>
@@ -320,13 +328,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                 <>
                   <div>
                     <span className="text-[13px] text-[#064e43] uppercase font-semibold">
-                      Official Enrolment
+                      Official Enrolment · NYIS 2027
                     </span>
                     <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#111111] mt-1 leading-tight">
-                      Register for 2026 Scientific Programs
+                      Register for NYIS 2026
                     </h1>
                     <p className="text-[15px] text-[#2b2b28] mt-3 leading-relaxed">
-                      Join nationwide cohorts for National Science Eclipse 2026, Junior Talent Awards, Startup Challenges, and scientific journalism workshops.
+                      Join nationwide innovators, young researchers, and creative minds at National Youth Innovation Summit 2027 — hosted on 5–6 February 2027 at Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka.
                     </p>
                   </div>
 
@@ -337,19 +345,19 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                     <ul className="space-y-2.5 text-[14px] text-[#2b2b28]">
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Eligibility for competition tracks and exhibition workbenches</span>
+                        <span>Eligibility across 10 official Solo &amp; Team segments (Olympiads, Art, Speech, Sci-Fi, Project Display, Wall Magazine &amp; Photography)</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Direct mentorship from university researchers and partner faculty</span>
+                        <span>Official NYIS Participant Credential Pass, summit kit, and verified certificate</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Official UYFSR Participant Credential Pass and certificate</span>
+                        <span>Evaluation by university researchers, scientists, and national jury panels</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Access to scientific workshops, research methodology sessions, and Olympiad syllabus</span>
+                        <span>Access to project exhibitions, innovation showcases, and Bishwo Shahitto Kendro sessions</span>
                       </li>
                     </ul>
                   </div>
@@ -360,7 +368,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                       <span>Executive Referral Voucher Guide</span>
                     </div>
                     <p className="leading-relaxed">
-                      If an appointed UYFSR council member has invited you, enter their voucher code to claim an automatic 20% executive referral discount on your registration fee.
+                      If an appointed UYFSR council member has invited you, enter their voucher code to claim an automatic 20% executive referral discount on your NYIS registration fee.
                     </p>
                   </div>
                 </>
@@ -562,19 +570,72 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                           </span>
                         </div>
 
-                        <div>
-                          <label className="block text-[13px] font-medium text-[#111111] mb-1.5">
-                            Participant Category *
-                          </label>
-                          <select
-                            value={formData.participantCategory}
-                            onChange={(e) => setFormData({ ...formData, participantCategory: e.target.value })}
-                            className="w-full px-3 py-2 text-[13.5px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer"
-                          >
-                            <option value="Secondary Category (Classes 6–10)">Secondary Category (Classes 6–10)</option>
-                            <option value="Higher Secondary Category (Classes 11–University)">Higher Secondary Category (Classes 11–University)</option>
-                            <option value="Open Category">Open Category</option>
-                          </select>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[13px] font-medium text-[#111111] mb-1.5">
+                              Participant Category *
+                            </label>
+                            <select
+                              value={formData.participantCategory}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  participantCategory: e.target.value,
+                                  studentClass: ''
+                                })
+                              }
+                              className="w-full px-3 py-2 text-[13.5px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer"
+                            >
+                              <option value="Secondary Category (Classes 6–10)">Secondary Category (Classes 6–10)</option>
+                              <option value="Higher Secondary Category (Classes 11–University)">Higher Secondary Category (Classes 11–University)</option>
+                              <option value="Open Category">Open Category</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[13px] font-medium text-[#111111] mb-1.5">
+                              Specific Class / Level <span className="text-red-600 font-bold">*</span>
+                            </label>
+                            <select
+                              required
+                              value={formData.studentClass}
+                              onChange={(e) => setFormData({ ...formData, studentClass: e.target.value })}
+                              className={`w-full px-3 py-2 text-[13.5px] bg-white border text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer ${
+                                formData.studentClass ? 'border-[#0c7866]' : 'border-[#dcdcd8]'
+                              }`}
+                            >
+                              <option value="">— Select your exact class —</option>
+                              {formData.participantCategory.startsWith('Secondary') && (
+                                <>
+                                  <option value="Class 6">Class 6</option>
+                                  <option value="Class 7">Class 7</option>
+                                  <option value="Class 8">Class 8</option>
+                                  <option value="Class 9">Class 9</option>
+                                  <option value="Class 10 (SSC)">Class 10 (SSC)</option>
+                                </>
+                              )}
+                              {formData.participantCategory.startsWith('Higher Secondary') && (
+                                <>
+                                  <option value="Class 11 (HSC 1st Year)">Class 11 (HSC 1st Year)</option>
+                                  <option value="Class 12 (HSC 2nd Year)">Class 12 (HSC 2nd Year)</option>
+                                  <option value="University / Undergraduate">University / Undergraduate</option>
+                                </>
+                              )}
+                              {formData.participantCategory.startsWith('Open') && (
+                                <>
+                                  <option value="Class 6">Class 6</option>
+                                  <option value="Class 7">Class 7</option>
+                                  <option value="Class 8">Class 8</option>
+                                  <option value="Class 9">Class 9</option>
+                                  <option value="Class 10 (SSC)">Class 10 (SSC)</option>
+                                  <option value="Class 11 (HSC 1st Year)">Class 11 (HSC 1st Year)</option>
+                                  <option value="Class 12 (HSC 2nd Year)">Class 12 (HSC 2nd Year)</option>
+                                  <option value="University / Undergraduate">University / Undergraduate</option>
+                                  <option value="Independent / Graduate (Open)">Independent / Graduate (Open)</option>
+                                </>
+                              )}
+                            </select>
+                          </div>
                         </div>
 
                         <div>

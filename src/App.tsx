@@ -415,7 +415,7 @@ export function App() {
                     onClick={goToRegister}
                     className="px-7 py-3.5 bg-[#111111] hover:bg-[#0c7866] active:scale-[0.98] text-white text-[16px] font-medium transition-all duration-200 inline-flex items-center gap-3 cursor-pointer group shadow-sm"
                   >
-                    <span>Register for 2026 programs</span>
+                    <span>Register for NYIS 2026</span>
                     <ArrowRight className="w-4 h-4 text-white group-hover:translate-x-1 transition-transform duration-200" />
                   </button>
 
@@ -451,7 +451,12 @@ export function App() {
       </Suspense>
 
       {/* Footer */}
-      <Footer onOpenDonate={() => setDonateModalOpen(true)} />
+      <Footer
+        onOpenDonate={() => setDonateModalOpen(true)}
+        onOpenLogin={goToLogin}
+        currentOfficer={currentOfficer}
+        onOpenDashboard={goToDashboard}
+      />
     </div>
   )
 }

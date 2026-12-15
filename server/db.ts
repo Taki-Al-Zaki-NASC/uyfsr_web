@@ -39,6 +39,7 @@ export interface Application {
   program: string
   category?: string
   participantCategory?: string
+  studentClass?: string
   segments?: string[]
   teamName?: string
   teamMembers?: string

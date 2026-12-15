@@ -24,6 +24,7 @@ export interface ApplicationRecord {
   program: string
   category?: string
   participantCategory?: string
+  studentClass?: string
   segments?: string[]
   teamName?: string
   teamMembers?: string
@@ -268,6 +269,7 @@ export async function apiRegisterStudent(payload: {
   program: string
   category?: string
   participantCategory?: string
+  studentClass?: string
   segments?: string[]
   teamName?: string
   teamMembers?: string

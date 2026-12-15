@@ -103,7 +103,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenJoin, heroData }) => {
               onClick={onOpenJoin}
               className="w-full sm:w-auto justify-center px-6 py-3.5 bg-[#111111] hover:bg-[#0c7866] text-white text-[15px] sm:text-[15.5px] font-semibold transition-all duration-200 active:scale-[0.98] cursor-pointer rounded-xs shadow-xs inline-flex items-center gap-2 group"
             >
-              <span>Register for 2026 programs</span>
+              <span>Register for NYIS 2026</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200" />
             </button>
           </div>

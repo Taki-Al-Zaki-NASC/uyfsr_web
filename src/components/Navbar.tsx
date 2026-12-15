@@ -4,7 +4,7 @@ import { Menu, X } from 'lucide-react'
 
 interface NavbarProps {
   onOpenJoin: () => void
-  onOpenLogin: () => void
+  onOpenLogin?: () => void
   currentOfficer?: string | null
   onOpenDashboard?: () => void
   onLogout?: () => void
@@ -35,7 +35,6 @@ function getOfficerPhoto(name?: string | null): string {
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenJoin,
-  onOpenLogin,
   currentOfficer,
   onOpenDashboard,
   onLogout
@@ -94,20 +93,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           ))}
         </nav>
 
-        {/* Action Controls: Join, Executive Login/Portal, and Far-Right Circular Photo Profile */}
+        {/* Action Controls: Join Event + Circular Avatar when signed in */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {!currentOfficer && (
-            <button
-              onClick={() => {
-                sounds.playClick()
-                onOpenLogin()
-              }}
-              className="hidden sm:inline-flex h-10 px-4 items-center justify-center text-[13px] sm:text-[14px] text-[#111111] hover:text-white bg-transparent hover:bg-[#111111] border border-[#111111] font-medium transition-colors cursor-pointer shrink-0"
-            >
-              Executive Portal
-            </button>
-          )}
-
           <button
             onClick={() => {
               sounds.playClick()
@@ -115,7 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className="h-10 px-3 sm:px-5 flex items-center justify-center bg-[#0c7866] hover:bg-[#095f51] text-white font-medium text-[13px] sm:text-[14px] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
-            Join the Event
+            Register for NYIS 2026
           </button>
 
           {/* Far-Right: Clean circular avatar matching the exact button height (40px) */}
@@ -171,9 +158,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             ))}
           </nav>
 
-          {/* Clean Executive Access Section */}
-          <div className="pt-4 border-t border-[#e5e5e0]">
-            {currentOfficer ? (
+          {/* Active Executive Session Banner (Mobile, only when already signed in) */}
+          {currentOfficer && (
+            <div className="pt-4 border-t border-[#e5e5e0]">
               <div className="flex items-center justify-between gap-3 bg-white p-3 border border-[#ecece9]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img
@@ -210,25 +197,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
                 </div>
               </div>
-            ) : (
-              <button
-                onClick={() => {
-                  sounds.playClick()
-                  setMobileMenuOpen(false)
-                  onOpenLogin()
-                }}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white hover:bg-[#ecece9] border border-[#dcdcd8] text-[#111111] text-[13.5px] font-medium transition-colors cursor-pointer group"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#0c7866]" />
-                  <span>Executive Portal</span>
-                </div>
-                <span className="text-[12px] text-[#2b2b28]/70 group-hover:text-[#111111] font-medium flex items-center gap-1">
-                  Login &rarr;
-                </span>
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </header>
