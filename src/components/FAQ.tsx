@@ -15,7 +15,7 @@ const faqs: FAQItem[] = [
   },
   {
     q: "Who is eligible to participate in UYFSR programs and workshops?",
-    a: "Our programs are open to school, college, and undergraduate students, as well as young independent researchers. We design our competitions, Olympiads, and seminars, including the National Science Eclipse and Junior Talent Awards, to welcome students at all stages of their academic journey.",
+    a: "Our programs are open to school, college, and undergraduate students, as well as young independent researchers. National Youth Innovation Summit 2027 welcomes Secondary (Classes 6–10), Higher Secondary (Classes 11–University), and Open Category participants across 10 competition segments.",
     category: "Participation & Research"
   },
   {
@@ -24,8 +24,8 @@ const faqs: FAQItem[] = [
     category: "Participation & Research"
   },
   {
-    q: "What are the flagship upcoming events scheduled for 2026?",
-    a: "Key upcoming events include the National Science Eclipse 2026 (16–18 April 2026), KIDLON Presents Junior Talent Award: Season 1 (18 July 2026), and the Junior Startup Challenge: Season 1 (3 September 2026).",
+    q: "What is UYFSR's flagship upcoming event?",
+    a: "Our flagship upcoming event is the National Youth Innovation Summit 2027 (NYIS 2027), taking place on 5–6 February 2027 at Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka, featuring 7 Solo Olympiads/Competitions and 3 Team Segments.",
     category: "Olympiads & Fairs"
   },
   {

@@ -10,6 +10,7 @@ export interface RegistrationReceiptData {
   program: string
   segments?: string[]
   teamName?: string
+  teamMembers?: string
   mfsMethod: string
   mfsPhone: string
   mfsTrxId: string
@@ -175,7 +176,13 @@ export function downloadRegistrationReceipt(data: RegistrationReceiptData): void
     ctx.fillStyle = '#374151'
     ctx.font = '600 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
     ctx.fillText(`Team Name: ${data.teamName}`, 76, y)
-    y += 26
+    y += 24
+  }
+  if (data.teamMembers) {
+    ctx.fillStyle = '#374151'
+    ctx.font = '500 15px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+    ctx.fillText(`Teammates: ${data.teamMembers.slice(0, 72)}`, 76, y)
+    y += 24
   }
 
   // Section 3: Payment Verification Ledger

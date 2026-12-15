@@ -1316,6 +1316,25 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       ? segments.map((s) => String(s).trim().slice(0, 100)).filter(Boolean).slice(0, 10)
       : undefined
 
+    const TEAM_SEGMENT_TITLES = new Set([
+      'Project Display',
+      'Wall Magazine',
+      'Photography – DSLR & Mobile'
+    ])
+    const selectedTeamSegment = Boolean(cleanSegments?.some((seg) => TEAM_SEGMENT_TITLES.has(seg)))
+    if (selectedTeamSegment) {
+      if (!teamName || typeof teamName !== 'string' || teamName.trim().length < 2) {
+        return res.status(400).json({
+          error: 'Team Name is mandatory when applying for a Team Segment.'
+        })
+      }
+      if (!teamMembers || typeof teamMembers !== 'string' || teamMembers.trim().length < 2) {
+        return res.status(400).json({
+          error: 'At least one teammate full name is mandatory when applying for a Team Segment.'
+        })
+      }
+    }
+
     const segmentCount = cleanSegments && cleanSegments.length > 0 ? cleanSegments.length : 1
     const baseFee = 350 * segmentCount
     const yearTag = cleanProgram.includes('2027') ? '2027' : '2026'

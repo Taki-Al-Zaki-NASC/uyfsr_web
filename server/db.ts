@@ -238,9 +238,9 @@ export const defaultSiteContent: SiteContent = {
     studentsSuffix: 'K+',
     studentsLabel: 'Students guided in research',
     studentsSub: 'School & college cohorts nationwide',
-    categoriesTarget: 14,
-    categoriesLabel: 'Competition categories',
-    categoriesSub: 'National Science Eclipse disciplines',
+    categoriesTarget: 10,
+    categoriesLabel: 'Competition segments',
+    categoriesSub: 'National Youth Innovation Summit 2027',
     alliancesTarget: 11,
     alliancesLabel: 'Institutional alliances',
     alliancesSub: 'TWIMBOL, KIDLON & media partners'
@@ -436,7 +436,7 @@ export const defaultSiteContent: SiteContent = {
     {
       id: 'faq-2',
       q: 'Who is eligible to participate in UYFSR programs and workshops?',
-      a: 'Our programs are open to school, college, and undergraduate students, as well as young independent researchers. We design our competitions, Olympiads, and seminars, including the National Science Eclipse and Junior Talent Awards, to welcome students at all stages of their academic journey.',
+      a: 'Our programs are open to school, college, and undergraduate students, as well as young independent researchers. National Youth Innovation Summit 2027 welcomes Secondary (Classes 6–10), Higher Secondary (Classes 11–University), and Open Category participants across 10 competition segments.',
       category: 'Participation & Research'
     },
     {
@@ -447,8 +447,8 @@ export const defaultSiteContent: SiteContent = {
     },
     {
       id: 'faq-4',
-      q: 'What are the flagship upcoming events scheduled for 2026?',
-      a: 'Key upcoming events include the National Science Eclipse 2026 (16–18 April 2026), KIDLON Presents Junior Talent Award: Season 1 (18 July 2026), and the Junior Startup Challenge: Season 1 (3 September 2026).',
+      q: "What is UYFSR's flagship upcoming event?",
+      a: 'Our flagship upcoming event is the National Youth Innovation Summit 2027 (NYIS 2027), taking place on 5–6 February 2027 at Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka, featuring 7 Solo Olympiads/Competitions and 3 Team Segments.',
       category: 'Olympiads & Fairs'
     },
     {
@@ -786,6 +786,28 @@ class JsonDatabase {
         if (!hasNyis) {
           this.cache.siteContent.events.unshift(structuredClone(defaultSiteContent.events[0]))
           changed = true
+        }
+      }
+      // Automatically migrate stale Eclipse 2026 hero/FAQ copy in persisted cloud DB to NYIS 2027
+      if (this.cache.siteContent.hero?.categoriesSub === 'National Science Eclipse disciplines') {
+        this.cache.siteContent.hero.categoriesTarget = 10
+        this.cache.siteContent.hero.categoriesLabel = 'Competition segments'
+        this.cache.siteContent.hero.categoriesSub = 'National Youth Innovation Summit 2027'
+        changed = true
+      }
+      if (Array.isArray(this.cache.siteContent.faqs)) {
+        for (const faq of this.cache.siteContent.faqs) {
+          if (faq.id === 'faq-4' && faq.q.includes('2026')) {
+            faq.q = "What is UYFSR's flagship upcoming event?"
+            faq.a =
+              'Our flagship upcoming event is the National Youth Innovation Summit 2027 (NYIS 2027), taking place on 5–6 February 2027 at Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka, featuring 7 Solo Olympiads/Competitions and 3 Team Segments.'
+            changed = true
+          }
+          if (faq.id === 'faq-2' && faq.a.includes('National Science Eclipse')) {
+            faq.a =
+              'Our programs are open to school, college, and undergraduate students, as well as young independent researchers. National Youth Innovation Summit 2027 welcomes Secondary (Classes 6–10), Higher Secondary (Classes 11–University), and Open Category participants across 10 competition segments.'
+            changed = true
+          }
         }
       }
     }

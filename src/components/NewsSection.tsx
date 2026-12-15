@@ -30,31 +30,31 @@ export interface NewsPost {
 const officialFacebookPosts: NewsPost[] = [
   {
     id: 'FB-POST-101',
-    title: 'National Science Eclipse 2026 Syllabus',
-    excerpt: 'The Executive Council has officially approved the operational guidelines and syllabus for National Science Eclipse 2026 (16–18 April 2026). Segments include Project Displays, Future Idea Showcase, and Scientific Olympiads.',
-    fullContent: 'Announcement from United Youth Forum of Science and Research (UYFSR):\n\nWe are excited to unveil the official structure for our 3-day flagship festival — National Science Eclipse 2026, taking place from 16 to 18 April 2026.\n\nStudents from schools, colleges, and polytechnic institutes will compete across 14 scientific categories. Major highlights include the Future Idea Showcase, working hardware project displays, and theoretical problem-solving olympiads.\n\nOnline team registrations and student delegate enrolments are now officially open on our web portal.',
-    date: '28 October 2026',
+    title: 'National Youth Innovation Summit 2027 Officially Announced',
+    excerpt: 'Registration is now open for National Youth Innovation Summit 2027 (5–6 February 2027) at Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka — featuring 7 Solo & 3 Team competition segments.',
+    fullContent: 'Official Announcement from United Youth Forum of Science and Research (UYFSR):\n\n“Every innovation begins with an idea, but every great future begins with minds bold enough to pursue it.”\n\nNational Youth Innovation Summit 2027 (NYIS 2027) takes place on 5–6 February 2027 at Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka.\n\nSolo Segments: Astronomy & Astrophysics Olympiad, Science Olympiad, IQ Olympiad, IT Olympiad, Art Competition, Extempore Speech, and Sci-Fi Story Writing.\nTeam Segments: Project Display, Wall Magazine, and Photography (DSLR & Mobile).\n\nOnline registrations with instant receipt download are now open on our portal.',
+    date: '5–6 February 2027',
     category: 'Events',
     facebookUrl: 'https://www.facebook.com/uyfsr',
-    likes: 342,
-    comments: 48,
-    shares: 89,
+    likes: 486,
+    comments: 64,
+    shares: 132,
     primaryAction: {
-      label: 'Register for Eclipse 2026',
+      label: 'Register for NYIS 2027',
       type: 'register'
     },
     secondaryAction: {
-      label: 'View Event Calendar',
+      label: 'View Event Details',
       type: 'anchor',
       target: '#events'
     }
   },
   {
     id: 'FB-POST-102',
-    title: 'Campus Ambassador Recruitment: Cohort 2026',
-    excerpt: 'UYFSR is actively seeking passionate student ambassadors across secondary schools, higher secondary colleges, and universities to lead scientific culture and research initiatives on their campus.',
-    fullContent: 'Official Call for Campus Ambassadors — Cohort 2026:\n\nDo you want to represent the United Youth Forum of Science and Research (UYFSR) at your institution? We are now recruiting dedicated student representatives nationwide!\n\nAs a Campus Ambassador, you will:\n• Lead science clubs and workshop delegations at your institution\n• Receive an official Appointment Letter & verified digital E-Pass\n• Gain priority invitations to national fairs, awards, and secretarial symposia\n• Earn verified leadership credentials and letters of recommendation\n\nApply now through the registration portal or email us at uyfsr.org@gmail.com.',
-    date: '22 October 2026',
+    title: 'Campus Ambassador Recruitment: NYIS 2027',
+    excerpt: 'UYFSR is actively seeking passionate student ambassadors across schools, colleges, and universities to lead institutional delegations for National Youth Innovation Summit 2027.',
+    fullContent: 'Official Call for Campus Ambassadors — National Youth Innovation Summit 2027:\n\nDo you want to represent the United Youth Forum of Science and Research (UYFSR) at your institution for NYIS 2027 (5–6 February 2027, Bishwo Shahitto Kendro, Dhaka)?\n\nAs a Campus Ambassador, you will:\n• Lead campus outreach and student delegations across 10 NYIS 2027 competition segments\n• Receive an official Appointment Letter & verified digital E-ID Card signed by the CEO\n• Gain priority summit coordination & verified leadership credentials\n\nApply now through the Campus Ambassador portal or email us at uyfsr.org@gmail.com.',
+    date: 'Recruitment Open',
     category: 'Ambassadors',
     facebookUrl: 'https://www.facebook.com/uyfsr',
     likes: 418,

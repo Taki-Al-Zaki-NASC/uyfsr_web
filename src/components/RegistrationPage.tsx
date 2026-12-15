@@ -17,7 +17,9 @@ import {
   AlertTriangle,
   Upload,
   Image as ImageIcon,
-  Download
+  Download,
+  Plus,
+  X
 } from 'lucide-react'
 import { sounds } from '../lib/audio'
 import confetti from 'canvas-confetti'
@@ -50,6 +52,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     voucherCode: ''
   })
   const [selectedSegments, setSelectedSegments] = useState<string[]>(['Science Olympiad'])
+  const [teammateList, setTeammateList] = useState<string[]>([''])
 
   // Payment states
   const [mfsMethod, setMfsMethod] = useState<'bkash' | 'nagad'>('bkash')
@@ -211,6 +214,21 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       return
     }
 
+    if (isNyisSelected && hasTeamSegment) {
+      if (!formData.teamName.trim() || formData.teamName.trim().length < 2) {
+        sounds.playClick()
+        toast.error('Team Name is mandatory when applying for a Team Segment.')
+        return
+      }
+      const trimmedMembers = teammateList.map((m) => m.trim())
+      const hasBlankOrInvalid = trimmedMembers.some((m) => m.length < 2)
+      if (trimmedMembers.length === 0 || hasBlankOrInvalid) {
+        sounds.playClick()
+        toast.error('Please enter the full name of every teammate (at least 1 teammate is mandatory for Team Segments).')
+        return
+      }
+    }
+
     sounds.playClick()
 
     // Pre-fill MFS phone with the applicant's contact phone if provided
@@ -272,6 +290,14 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         return
       }
 
+      const formattedTeammates =
+        isNyisSelected && hasTeamSegment
+          ? teammateList
+              .map((m) => m.trim())
+              .filter(Boolean)
+              .join(', ')
+          : undefined
+
       // Step 2: Persist verified registration to central backend
       const res = await apiRegisterStudent({
         name: formData.name.trim(),
@@ -284,7 +310,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         studentClass: isNyisSelected ? formData.studentClass.trim() : undefined,
         segments: isNyisSelected ? selectedSegments : undefined,
         teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
-        teamMembers: isNyisSelected && hasTeamSegment ? formData.teamMembers.trim() : undefined,
+        teamMembers: formattedTeammates,
         notes: formData.notes,
         voucherCode: voucherApplied ? voucherApplied.code : undefined,
         mfsMethod,
@@ -307,6 +333,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         program: formData.program,
         segments: isNyisSelected ? selectedSegments : undefined,
         teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
+        teamMembers: formattedTeammates,
         mfsMethod,
         mfsPhone: effectivePhone,
         mfsTrxId: effectiveTrxId,
@@ -738,30 +765,94 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                         </div>
 
                         {hasTeamSegment && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#e5e5e0]">
-                            <div>
-                              <label className="block text-[12.5px] font-medium text-[#111111] mb-1">
-                                Team Name (for Team Segments)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="e.g. Quantum Pioneers"
-                                value={formData.teamName}
-                                onChange={(e) => setFormData({ ...formData, teamName: e.target.value })}
-                                className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
-                              />
+                          <div className="space-y-3 pt-3 border-t border-[#e5e5e0]">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <div className="text-[12.5px] font-bold text-[#111111]">
+                                  Team Roster (Mandatory for Team Segments) *
+                                </div>
+                                <div className="text-[11px] text-[#2b2b28]/80">
+                                  Enter your Team Name and the full name of every teammate. Add more rows if your team has multiple members.
+                                </div>
+                              </div>
+                              {teammateList.length < 6 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sounds.playClick()
+                                    setTeammateList((prev) => [...prev, ''])
+                                  }}
+                                  className="px-2.5 py-1.5 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Add Teammate</span>
+                                </button>
+                              )}
                             </div>
-                            <div>
-                              <label className="block text-[12.5px] font-medium text-[#111111] mb-1">
-                                Teammate Name(s)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="Comma-separated teammate names"
-                                value={formData.teamMembers}
-                                onChange={(e) => setFormData({ ...formData, teamMembers: e.target.value })}
-                                className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
-                              />
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-[12px] font-semibold text-[#111111] mb-1">
+                                  Team Name *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder="e.g. Quantum Pioneers"
+                                  value={formData.teamName}
+                                  onChange={(e) => setFormData({ ...formData, teamName: e.target.value })}
+                                  className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block text-[12px] font-semibold text-[#111111] mb-1">
+                                  Member 1 (Team Leader)
+                                </label>
+                                <input
+                                  type="text"
+                                  readOnly
+                                  value={formData.name.trim() || 'Filled from Participant Name above'}
+                                  className="w-full px-3 py-2 text-[13px] bg-[#ecece9]/70 border border-[#dcdcd8] text-[#2b2b28] outline-none cursor-not-allowed"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="space-y-2">
+                              {teammateList.map((memberName, idx) => (
+                                <div key={idx} className="flex items-center gap-2">
+                                  <div className="flex-1">
+                                    <label className="block text-[11.5px] font-semibold text-[#111111] mb-1">
+                                      Teammate #{idx + 2} Full Name *
+                                    </label>
+                                    <input
+                                      type="text"
+                                      required
+                                      placeholder={`Enter full name of Teammate #${idx + 2}`}
+                                      value={memberName}
+                                      onChange={(e) => {
+                                        const next = [...teammateList]
+                                        next[idx] = e.target.value
+                                        setTeammateList(next)
+                                      }}
+                                      className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
+                                    />
+                                  </div>
+                                  {teammateList.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        sounds.playClick()
+                                        setTeammateList((prev) => prev.filter((_, i) => i !== idx))
+                                      }}
+                                      title="Remove teammate"
+                                      className="mt-5 p-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer transition-colors"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
                             </div>
                           </div>
                         )}

@@ -752,7 +752,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             trackingId: app.trackingId || id,
             name: app.name,
             institution: app.institution || 'Independent Candidate',
-            program: app.program || 'National Science Eclipse 2026',
+            program: app.program || 'National Youth Innovation Summit 2027',
             proposal:
               app.notes ||
               (app.mfsTrxId
@@ -2229,7 +2229,7 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                   className="sm:col-span-4 px-3.5 py-2 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none cursor-pointer"
                 >
                   <option value="Sub-Executive Candidate">Sub-Executive Candidate</option>
-                  <option value="National Science Eclipse Team Lead">National Science Eclipse Team Lead</option>
+                  <option value="NYIS 2027 Solo / Team Delegate">NYIS 2027 Solo / Team Delegate</option>
                   <option value="Campus Ambassador Nominee">Campus Ambassador Nominee</option>
                   <option value="Journalism Carnival Delegate">Journalism Carnival Delegate</option>
                   <option value="Research Workshop Scholar">Research Workshop Scholar</option>
@@ -2440,7 +2440,7 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                               <div className="text-[11px] text-[#0c7866]">{red.applicantId}</div>
                             </td>
                             <td className="py-2.5 px-3 text-[#2b2b28]">{red.email}</td>
-                            <td className="py-2.5 px-3 text-[#2b2b28] text-[12px]">{red.program || 'National Science Eclipse 2026'}</td>
+                            <td className="py-2.5 px-3 text-[#2b2b28] text-[12px]">{red.program || 'National Youth Innovation Summit 2027'}</td>
                             <td className="py-2.5 px-3 text-right text-[11px] text-[#2b2b28]">
                               {red.usedAt ? new Date(red.usedAt).toLocaleDateString('en-GB') : 'Recent'}
                             </td>
@@ -2765,7 +2765,7 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                   Student Submissions and Team Registrations
                 </h3>
                 <p className="text-[14px] text-[#2b2b28] mt-1">
-                  Manage incoming student project proposals for National Science Eclipse 2026 and Junior Talent Awards.
+                  Manage incoming student registrations and team rosters for National Youth Innovation Summit 2027 & Campus Ambassador nominations.
                 </p>
               </div>
 
@@ -2801,7 +2801,7 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                 >
                   <option value="All">All Programs</option>
                   <option value="National Youth Innovation Summit 2027">National Youth Innovation Summit 2027</option>
-                  <option value="National Science Eclipse 2026">National Science Eclipse 2026</option>
+                  <option value="Campus Ambassador — NYIS 2027">Campus Ambassador — NYIS 2027</option>
                 </select>
 
                 <div className="w-full sm:w-64 relative">

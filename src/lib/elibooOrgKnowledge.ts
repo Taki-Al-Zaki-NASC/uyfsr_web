@@ -690,39 +690,34 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
     actionLink: { label: 'Explore Partners Directory', href: '#partners', view: 'home', anchor: 'partners' }
   },
 
-  // --- Q. ALL 4 FLAGSHIP EVENTS & DATES ---
+  // --- Q. FLAGSHIP EVENT: NATIONAL YOUTH INNOVATION SUMMIT 2027 ---
   {
     keys: [
       'upcoming events', 'events', 'events calendar', 'tarikh', 'kobe hobe', 'ইভেন্ট সমূহ',
-      'জাতীয় ইভেন্ট', 'সব ইভেন্ট', 'schedule', 'dates of events'
+      'জাতীয় ইভেন্ট', 'সব ইভেন্ট', 'schedule', 'dates of events', 'nyis', 'summit', '2027'
     ],
     topic: 'events',
-    bn: `📅 **UYFSR-এর ৪টি জাতীয় ও ফ্ল্যাগশিপ ইভেন্ট ক্যালেন্ডার:**\n\n` +
-      `১. **National Science Eclipse 2026:**\n` +
-      `• **তারিখ:** ১৬–১৮ এপ্রিল ২০২৬ (3-Day Mega Event)\n` +
-      `• **আয়োজক:** United Youth Forum of Science and Research (UYFSR)\n` +
-      `• **বিষয়:** পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান, গণিত এবং মহাকাশ অলিম্পিয়াড, সায়েন্স ফেয়ার প্রজেক্ট ডিসপ্লে ও রিসার্চ পেপার সেশন।\n\n` +
-      `২. **KIDLON Presents Junior Talent Award – Season 1:**\n` +
-      `• **তারিখ:** ১৮ জুলাই ২০২৬ (21-Day Event)\n` +
-      `• **আয়োজক:** TWIMBOL | **ভেন্যু ও প্রেজেন্টিং পার্টনার:** KIDLON | **কমিউনিটি পার্টনার:** UYFSR\n\n` +
-      `৩. **Junior Startup Challenge – Season 1:**\n` +
-      `• **তারিখ:** ৩ সেপ্টেম্বর ২০২৬\n` +
-      `• **আয়োজক:** TWIMBOL | **কমিউনিটি পার্টনার:** UYFSR\n` +
-      `• **বিষয়:** তরুণদের উদ্ভাবনী স্টার্টআপ পিচ, টেকনোলজি প্রোটোটাইপ ও সমস্যা সমাধানের চ্যালেঞ্জ।\n\n` +
-      `৪. **1st National Journalism Carnival 2025:**\n` +
-      `• **তারিখ:** ১৭–১৯ অক্টোবর ২০২৫\n` +
-      `• **আয়োজক:** Adamjee School News Network and Communication Club | **ওয়ার্কশপ পার্টনার:** UYFSR`,
-    banglish: `📅 **UYFSR 4 Flagship Events & Calendar:**\n\n` +
-      `1. **National Science Eclipse 2026:** 16–18 April 2026 (Organized by UYFSR).\n` +
-      `2. **Junior Talent Award (Season 1):** 18 July 2026 (Organized by TWIMBOL, Venue: KIDLON, Community Partner: UYFSR).\n` +
-      `3. **Junior Startup Challenge (Season 1):** 3 September 2026 (Organized by TWIMBOL, Partner: UYFSR).\n` +
-      `4. **1st National Journalism Carnival 2025:** 17–19 October 2025 (Organized by Adamjee School News Network, Workshop Partner: UYFSR).`,
-    en: `📅 **UYFSR Flagship Program Calendar:**\n\n` +
-      `1. **National Science Eclipse 2026:** 16–18 April 2026 (Organized by UYFSR, 3-day multi-tier Olympiads & project showcases).\n` +
-      `2. **KIDLON Presents Junior Talent Award (Season 1):** 18 July 2026 (21-day event, Organized by TWIMBOL, Venue Partner KIDLON, Community Partner UYFSR).\n` +
-      `3. **Junior Startup Challenge (Season 1):** 3 September 2026 (Youth entrepreneurship, Organized by TWIMBOL, Partner UYFSR).\n` +
-      `4. **1st National Journalism Carnival 2025:** 17–19 October 2025 (Science journalism, Hosted by Adamjee School News Network, Workshop Partner UYFSR).`,
-    actionLink: { label: 'Register for Upcoming Events', href: '#register', view: 'register' }
+    bn: `📅 **UYFSR ফ্ল্যাগশিপ ইভেন্ট — National Youth Innovation Summit 2027 (NYIS 2027):**\n\n` +
+      `• **তারিখ:** ৫–৬ ফেব্রুয়ারি ২০২৭ (2-Day National Summit)\n` +
+      `• **ভেন্যু:** Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka, Bangladesh\n` +
+      `• **ক্যাটাগরি:** Secondary (Classes 6–10), Higher Secondary (Classes 11–University), এবং Open Category\n` +
+      `• **সোলো সেগমেন্ট (৭টি):** Astronomy & Astrophysics Olympiad, Science Olympiad, IQ Olympiad, IT Olympiad, Art Competition, Extempore Speech, Sci-Fi Story Writing\n` +
+      `• **টিম সেগমেন্ট (৩টি):** Project Display, Wall Magazine, Photography – DSLR & Mobile\n` +
+      `• **যোগাযোগ:** Mustafiz Bin Jihad (CEO): +880 1824-798147 | Shahriar Mejba (COO): +880 1410-581821`,
+    banglish: `📅 **UYFSR Flagship Event — National Youth Innovation Summit 2027 (NYIS 2027):**\n\n` +
+      `• **Date:** 5–6 February 2027\n` +
+      `• **Venue:** Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka\n` +
+      `• **Categories:** Secondary (Classes 6–10), Higher Secondary (Classes 11–University), Open Category\n` +
+      `• **Solo Segments (7):** Astronomy & Astrophysics Olympiad, Science Olympiad, IQ Olympiad, IT Olympiad, Art Competition, Extempore Speech, Sci-Fi Story Writing\n` +
+      `• **Team Segments (3):** Project Display, Wall Magazine, Photography (DSLR & Mobile)`,
+    en: `📅 **UYFSR Flagship Event — National Youth Innovation Summit 2027 (NYIS 2027):**\n\n` +
+      `• **Event Date:** 5–6 February 2027\n` +
+      `• **Venue:** Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka, Bangladesh\n` +
+      `• **Participant Categories:** Secondary (Classes 6–10), Higher Secondary (Classes 11–University), Open Category\n` +
+      `• **Solo Segments (7):** Astronomy & Astrophysics Olympiad, Science Olympiad, IQ Olympiad, IT Olympiad, Art Competition, Extempore Speech, Sci-Fi Story Writing\n` +
+      `• **Team Segments (3):** Project Display, Wall Magazine, Photography – DSLR & Mobile\n` +
+      `• **Official Contacts:** Mustafiz Bin Jihad (CEO: +880 1824-798147) & Shahriar Mejba (COO: +880 1410-581821)`,
+    actionLink: { label: 'Register for NYIS 2027', href: '#register', view: 'register' }
   },
 
   // --- R. EVENT REGISTRATION & APPLICATION (HOW TO REGISTER) ---
@@ -736,25 +731,22 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
       'আবেদন করার নিয়ম', 'অংশগ্রহণ করার নিয়ম', 'রেজিস্ট্রেশন করতে চাই'
     ],
     topic: 'registration',
-    bn: `📝 **UYFSR প্রতিযোগিতায় রেজিস্ট্রেশনের সহজ ৪টি ধাপ:**\n\n` +
-      `১. **প্রোগ্রাম নির্বাচন:** আমাদের ওয়েবসাইটের Registration পেজে গিয়ে আপনি যে ইভেন্ট বা অলিম্পিয়াডে অংশ নিতে চান তা নির্বাচন করুন (যেমন: National Science Eclipse 2026, Junior Talent Award ইত্যাদি)।\n` +
-      `২. **ব্যক্তিগত তথ্য পূরণ:** আপনার পূর্ণ নাম, সক্রিয় ইমেইল, ১১ ডিজিটের মোবাইল নম্বর এবং স্কুল/কলেজ/বিশ্ববিদ্যালয়ের তথ্য প্রদান করুন।\n` +
-      `৩. **রেজিস্ট্রেশন ফি ও ভাউচার:** কোনো এক্সিকিউটিভ রেফারেল ভাউচার থাকলে (যেমন: \`UYFSR-REF-MBJ2026\`) ইনপুট দিলে রেজিস্ট্রেশন ফিতে **২০% নিশ্চিত ছাড়** পাবেন।\n` +
-      `৪. **বিকাশ বা নগদ পেমেন্ট:** অফিসিয়াল bKash / Nagad Personal নম্বর \`01911287501\`-এ Send Money করে ফিরতি মেসেজের **TrxID (Transaction ID)** ফর্মে বসিয়ে সাবমিট করুন।\n\n` +
-      `সাবমিট করার সাথে সাথেই আপনি অফিসিয়াল কনফার্মেশন ও ট্র্যাকিং ই-ব্যাজ পেয়ে যাবেন!`,
-    banglish: `📝 **UYFSR Event Registration Steps (সহজ নিয়ম):**\n\n` +
-      `1. **Event Select:** Registration page-e giye apnar target event (Science Eclipse 2026 / Olympiad) select korun.\n` +
-      `2. **Information Fillup:** Name, email, mobile number ebong educational institution form-e puron korun.\n` +
-      `3. **Voucher Discount:** Kono referral voucher (e.g. \`UYFSR-REF-MBJ2026\`) thakle apply korun (instant 20% discount paben!).\n` +
-      `4. **bKash/Nagad Payment:** Official Personal number \`01911287501\`-e Send Money kore TrxID fild-e bosiye Submit korun!\n\n` +
-      `Instant registration confirmation & digital credential peye jaben!`,
-    en: `📝 **Official 4-Step Registration Guide for UYFSR Programs:**\n\n` +
-      `1. **Select Program:** Visit the Registration portal and choose your event (e.g. National Science Eclipse 2026, Junior Talent Award, Olympiads).\n` +
-      `2. **Submit Credentials:** Enter your full name, verified email, 11-digit mobile number, and educational institution.\n` +
-      `3. **Redeem Executive Voucher:** Apply any verified voucher code (e.g. \`UYFSR-REF-MBJ2026\`) to trigger an immediate **20% registration fee discount**.\n` +
-      `4. **Remit via bKash / Nagad:** Send Money to official personal account \`01911287501\`, input the 10-character **TrxID**, and submit.\n\n` +
-      `You will receive immediate cryptographic confirmation credentials and your official participant badge!`,
-    actionLink: { label: 'Register for 2026 Events', href: '#register', view: 'register' }
+    bn: `📝 **National Youth Innovation Summit 2027 (NYIS 2027) রেজিস্ট্রেশনের সহজ ৪টি ধাপ:**\n\n` +
+      `১. **ক্যাটাগরি ও সেগমেন্ট নির্বাচন:** Registration পেজে গিয়ে আপনার Participant Category, নির্দিষ্ট Class এবং Solo/Team সেগমেন্ট সিলেক্ট করুন (টিম সেগমেন্টে টিমের নাম ও সব টিমমেটের নাম দেওয়া বাধ্যতামূলক)।\n` +
+      `২. **রেজিস্ট্রেশন ফি ও ভাউচার:** প্রতি সেগমেন্টের ফি ৳৩৫০ (একাধিক সেগমেন্টে ফি গুণ হবে)। কোনো Executive Referral Voucher থাকলে ২০% ছাড় (৳২৮০/সেগমেন্ট) পাবেন।\n` +
+      `৩. **বিকাশ / নগদ পেমেন্ট ও স্ক্রিনশট:** অফিসিয়াল Personal নম্বর \`01911287501\`-এ Send Money করে ১০-অক্ষরের **TrxID** লিখুন এবং পেমেন্ট কনফার্মেশন স্ক্রিনশট আপলোড করুন।\n` +
+      `৪. **ইনস্ট্যান্ট রিসিপ্ট:** সাবমিট করার সাথে সাথেই আপনার অফিসিয়াল Tracking ID সহ রিসিপ্ট (PNG) অটো-ডাউনলোড হয়ে যাবে!`,
+    banglish: `📝 **NYIS 2027 Registration Steps:**\n\n` +
+      `1. **Category & Segments:** Registration page-e giye Category, Class ar Solo/Team segments select korun (Team segment-e Team Name ar sob teammate-er name mandatory).\n` +
+      `2. **Fee & Voucher:** Per segment ৳350 (multiple segments-e multiply hobe). Executive Referral Voucher thakle 20% discount (৳280/segment).\n` +
+      `3. **bKash/Nagad + Screenshot:** \`01911287501\`-e Send Money kore TrxID bosiye payment screenshot upload korun.\n` +
+      `4. **Auto Receipt:** Submit korar sathe sathei Official Tracking ID soho receipt auto-download hoye jabe!`,
+    en: `📝 **Official 4-Step Registration Guide for National Youth Innovation Summit 2027 (NYIS 2027):**\n\n` +
+      `1. **Select Category & Segments:** Choose your Participant Category, specific Class/Level, and Solo/Team segments (Team Name and all teammate full names are mandatory for Team Segments).\n` +
+      `2. **Fee & Executive Voucher:** Standard fee is ৳350 per segment (scales automatically for multiple segments). Apply a verified Executive Referral Voucher for an automatic **20% discount** (৳280/segment).\n` +
+      `3. **bKash / Nagad Payment & Proof:** Send Money to \`01911287501\`, enter your **TrxID**, and upload your confirmation screenshot.\n` +
+      `4. **Instant Receipt Download:** Upon submission, your official NYIS 2027 Receipt (PNG) with Tracking ID downloads automatically.`,
+    actionLink: { label: 'Register for NYIS 2027', href: '#register', view: 'register' }
   },
 
   // --- S. BKASH & NAGAD PAYMENT GATEWAY ---
