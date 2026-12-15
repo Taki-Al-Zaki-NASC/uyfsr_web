@@ -624,7 +624,7 @@ app.post('/api/executives/:id/approve', async (req: Request, res: Response) => {
     }
 
     // Send Official Executive Account Approved Confirmation Email
-    sendExecutiveApprovalEmail(approvedExec).catch((err) => {
+    await sendExecutiveApprovalEmail(approvedExec).catch((err) => {
       console.error('[EMAIL ERROR] Executive approval email dispatch failed:', err)
     })
 
@@ -1379,7 +1379,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     })
 
     // Trigger Automated Email Dispatch to applicant
-    sendRegistrationEmail(newApp).catch((err) => {
+    await sendRegistrationEmail(newApp).catch((err) => {
       console.error('[EMAIL DISPATCH ERROR] Failed to send registration email:', err)
     })
 
@@ -1469,7 +1469,7 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
     await db.insert('applications', newApp)
 
     // Trigger Automated Email Dispatch to applicant
-    sendRegistrationEmail(newApp).catch((err) => {
+    await sendRegistrationEmail(newApp).catch((err) => {
       console.error('[EMAIL DISPATCH ERROR] Failed to send ambassador application email:', err)
     })
 
@@ -1618,7 +1618,7 @@ app.post('/api/applications/:id/verify-payment', async (req: Request, res: Respo
       globalApplications[gIndex] = target
     }
 
-    sendStatusUpdateEmail(target, prevStatus).catch(() => null)
+    await sendStatusUpdateEmail(target, prevStatus).catch(() => null)
 
     return res.json({
       success: true,
@@ -1698,7 +1698,7 @@ app.post('/api/applications/:id/status', async (req: Request, res: Response) => 
     await db.set('applications', apps)
 
     if (status && previousStatus !== status) {
-      sendStatusUpdateEmail(apps[appIndex], previousStatus).catch((err) => {
+      await sendStatusUpdateEmail(apps[appIndex], previousStatus).catch((err) => {
         console.error('[EMAIL ERROR] Status change email dispatch failed:', err)
       })
     }
@@ -1787,7 +1787,8 @@ app.post('/api/applications/:id/send-email', async (req: Request, res: Response)
       replyTo: 'uyfsr.org@gmail.com',
       subject: cleanSubject,
       text: plainText,
-      html: humanHtml
+      html: humanHtml,
+      bypassMute: true
     })
 
     if (autoMarkMailed) {
@@ -2035,7 +2036,7 @@ app.post('/api/submissions/:id/approve', async (req: Request, res: Response) => 
       apps[appIndex].status = 'approved'
       apps[appIndex].updatedAt = new Date().toISOString()
       await db.set('applications', apps)
-      sendStatusUpdateEmail(apps[appIndex], prevStatus).catch(() => null)
+      await sendStatusUpdateEmail(apps[appIndex], prevStatus).catch(() => null)
       return res.json({
         success: true,
         message: 'Application officially approved and ratified by CEO.'
@@ -2093,7 +2094,7 @@ app.post('/api/submissions/:id/reject', async (req: Request, res: Response) => {
       apps[appIndex].status = 'rejected'
       apps[appIndex].updatedAt = new Date().toISOString()
       await db.set('applications', apps)
-      sendStatusUpdateEmail(apps[appIndex], prevStatus).catch(() => null)
+      await sendStatusUpdateEmail(apps[appIndex], prevStatus).catch(() => null)
       return res.json({
         success: true,
         message: 'Application rejected by CEO.'
@@ -2215,7 +2216,7 @@ app.post('/api/contact', publicFormLimiter, async (req: Request, res: Response) 
     const ceo = (await db.get('executives')).find((e) => e.isCEO && e.status !== 'pending' && e.status !== 'rejected')
 
     // Trigger automated email alert to uyfsr.org@gmail.com and visitor acknowledgment
-    sendContactInquiryEmail({
+    await sendContactInquiryEmail({
       name: name.trim(),
       contact: contact.trim(),
       message: message.trim(),

@@ -40,6 +40,7 @@ export interface SendEmailOptions {
   text: string
   replyTo?: string
   bcc?: string | string[]
+  bypassMute?: boolean
 }
 
 const OFFICIAL_EMAIL = process.env.GMAIL_USER || 'uyfsr.org@gmail.com'
@@ -137,17 +138,21 @@ const recipientThrottleMap = new Map<string, RecipientLog>()
 // Internal Developer & Executive Email list to protect from all routine/minor applicant & event email spam
 const PROTECTED_INTERNAL_EMAILS = new Set([
   'ktahan629@gmail.com',
-  'uyfsr.org@gmail.com',
   'daliajoty@gmail.com',
   'tashkir2006@gmail.com',
   'soyaib248@gmail.com',
   'parkjarinot7@gmail.com'
 ])
 
-function checkSpamThrottle(to: string | string[], subject: string): { allow: boolean; reason?: string } {
+function checkSpamThrottle(
+  to: string | string[],
+  subject: string,
+  bypassMute = false
+): { allow: boolean; reason?: string } {
   const recipients = Array.isArray(to) ? to : [to]
   const now = Date.now()
   const isSecurityOtp =
+    bypassMute ||
     subject.includes('Passkey Reset Code') ||
     subject.includes('Passkey Updated') ||
     subject.includes('Executive Account Approved')
@@ -215,7 +220,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
   const emailId = `mail-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
 
   // Anti-Spam Throttling Check
-  const throttleCheck = checkSpamThrottle(options.to, options.subject)
+  const throttleCheck = checkSpamThrottle(options.to, options.subject, Boolean(options.bypassMute))
   if (!throttleCheck.allow) {
     console.log(`[ANTI-SPAM SHIELD] ${throttleCheck.reason}`)
     return { success: true, mode: 'suppressed_by_anti_spam_shield', id: emailId }
