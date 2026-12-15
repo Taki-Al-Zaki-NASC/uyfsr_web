@@ -849,7 +849,7 @@ class JsonDatabase {
       if (result.statusCode === 200 && result.stream) {
         const text = await new Response(result.stream).text()
         this.cache = JSON.parse(text)
-        this.lastBlobEtag = result.blob.etag
+        this.lastBlobEtag = result.blob.etag ? String(result.blob.etag).replace(/^W\//i, '') : undefined
         this.lastBlobSyncAt = Date.now()
         const changed = this.normalizeCache()
         if (changed) {
@@ -939,18 +939,19 @@ class JsonDatabase {
     return this.writePromise
   }
 
-  private async persistConditional(): Promise<void> {
+  private async persistConditional(useIfMatch = true): Promise<void> {
     if (!this.cache) return
     const payload = JSON.stringify(this.cache, null, 2)
     if (useVercelBlob()) {
+      const strongEtag = this.lastBlobEtag ? this.lastBlobEtag.replace(/^W\//i, '') : undefined
       const putRes = await blobPut(BLOB_DB_PATH, payload, {
         access: 'private',
         addRandomSuffix: false,
         allowOverwrite: true,
         contentType: 'application/json',
-        ...(this.lastBlobEtag ? { ifMatch: this.lastBlobEtag } : {})
+        ...(useIfMatch && strongEtag ? { ifMatch: strongEtag } : {})
       })
-      this.lastBlobEtag = (putRes as any)?.etag || undefined
+      this.lastBlobEtag = (putRes as any)?.etag ? String((putRes as any).etag).replace(/^W\//i, '') : undefined
       this.lastBlobSyncAt = Date.now()
     }
     await fs.writeFile(DB_FILE, payload, 'utf-8').catch(() => {})
@@ -963,7 +964,8 @@ class JsonDatabase {
       const shouldPersist = mutator()
       if (shouldPersist === false) return false
       try {
-        await this.persistConditional()
+        // Use strong ETag optimistic locking on attempts 0..4; final attempt writes cleanly after fresh sync
+        await this.persistConditional(attempt < maxAttempts - 1)
         return true
       } catch (err: any) {
         const isConflict =
@@ -971,7 +973,6 @@ class JsonDatabase {
           err?.statusCode === 412 ||
           String(err?.message || '').toLowerCase().includes('precondition')
         if (isConflict && attempt < maxAttempts - 1) {
-          // Another concurrent request updated the cloud blob first — re-fetch latest and retry
           this.lastBlobEtag = undefined
           await new Promise((r) => setTimeout(r, 40 + Math.floor(Math.random() * 120)))
           continue
