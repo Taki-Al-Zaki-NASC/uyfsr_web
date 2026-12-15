@@ -16,7 +16,8 @@ import {
   Mail,
   AlertTriangle,
   Upload,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Download
 } from 'lucide-react'
 import { sounds } from '../lib/audio'
 import confetti from 'canvas-confetti'
@@ -25,6 +26,7 @@ import { apiRegisterStudent, apiVerifyVoucher, apiVerifyPaymentTrx } from '../li
 import { isValidBdPhone, isValidEmail, isValidName, isValidTrxId } from '../lib/validation'
 import { compressImageFile } from '../lib/imageUtils'
 import { NYIS_2027_EVENT } from '../data/nyis2027'
+import { downloadRegistrationReceipt, type RegistrationReceiptData } from '../lib/receiptGenerator'
 
 interface RegistrationPageProps {
   onBackToHome: () => void
@@ -33,6 +35,7 @@ interface RegistrationPageProps {
 
 export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome, onOpenAmbassador: _onOpenAmbassador }) => {
   const [step, setStep] = useState<'details' | 'payment' | 'success'>('details')
+  const [receiptData, setReceiptData] = useState<RegistrationReceiptData | null>(null)
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -292,6 +295,26 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
 
       setServerTrackingId(res.trackingId)
       setPaymentAuditHash(res.paymentAuditHash || '')
+      const builtReceipt: RegistrationReceiptData = {
+        trackingId: res.trackingId,
+        auditHash: res.paymentAuditHash || '',
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: effectivePhone,
+        institution: formData.institution.trim() || 'Independent Scholar',
+        studentClass: isNyisSelected ? formData.studentClass.trim() : undefined,
+        category: isNyisSelected ? formData.participantCategory : undefined,
+        program: formData.program,
+        segments: isNyisSelected ? selectedSegments : undefined,
+        teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
+        mfsMethod,
+        mfsPhone: effectivePhone,
+        mfsTrxId: effectiveTrxId,
+        payableAmount,
+        voucherCode: voucherApplied ? voucherApplied.code : undefined,
+        submittedAt: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })
+      }
+      setReceiptData(builtReceipt)
       sounds.playSuccess()
       confetti({
         particleCount: 60,
@@ -301,7 +324,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       })
 
       setStep('success')
-      toast.success(res.message || 'Application and bKash/Nagad transaction logged for verification!')
+      // Automatically download official registration receipt for participant records
+      try {
+        downloadRegistrationReceipt(builtReceipt)
+      } catch {
+        // Fallback: user can click "Download Receipt" button on the confirmation screen
+      }
+      toast.success('Registration logged & official receipt downloaded automatically!')
     } catch (err: any) {
       sounds.playClick()
       const msg = err?.message || 'Registration could not be verified. Please check your bKash/Nagad TrxID and try again.'
@@ -1088,14 +1117,30 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                   {serverTrackingId || `UYFSR-APP-2026-${Date.now().toString().slice(-6)}`}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleCopyTrackingId}
-                className="w-full sm:w-auto justify-center px-3.5 py-2 bg-white border border-[#ecece9] hover:border-[#111111] text-[#111111] text-[13px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
-              >
-                <Copy className="w-4 h-4 text-[#0c7866]" />
-                <span>Copy Tracking ID</span>
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (receiptData) {
+                      sounds.playClick()
+                      downloadRegistrationReceipt(receiptData)
+                      toast.success(`Official receipt downloaded (${receiptData.trackingId})`)
+                    }
+                  }}
+                  className="w-full sm:w-auto justify-center px-3.5 py-2 bg-[#0c7866] hover:bg-[#064e43] text-white text-[13px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Receipt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyTrackingId}
+                  className="w-full sm:w-auto justify-center px-3.5 py-2 bg-white border border-[#ecece9] hover:border-[#111111] text-[#111111] text-[13px] font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <Copy className="w-4 h-4 text-[#0c7866]" />
+                  <span>Copy Tracking ID</span>
+                </button>
+              </div>
             </div>
 
             {/* Critical High-Priority Spam / Junk Folder Advisory */}

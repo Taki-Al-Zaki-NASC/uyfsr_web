@@ -133,7 +133,7 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#0c7866] animate-pulse" />
             <span className="text-[12px] font-semibold text-[#064e43] uppercase tracking-wider">
-              Recruitment Active · Cohort 2026
+              Recruitment Active · NYIS 2027
             </span>
           </div>
         </div>
@@ -188,7 +188,7 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
                 <li className="flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
                   <span>
-                    <strong>Zero Fees Guaranteed:</strong> Campus Ambassador nominations carry strictly no registration or sponsor fees.
+                    <strong>NYIS 2027 Delegation Coordination:</strong> Appointed ambassadors will lead campus outreach and student delegations for National Youth Innovation Summit 2027 (5–6 February 2027, Bishwo Shahitto Kendro, Dhaka).
                   </span>
                 </li>
               </ul>
@@ -215,13 +215,13 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
             <div data-reveal className="bg-white p-6 sm:p-8 border border-[#dcdcd8] text-left shadow-2xs rounded-xs">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0c7866]/10 border border-[#0c7866]/20 text-[#064e43] text-[11.5px] font-semibold tracking-wider uppercase mb-3 rounded-xs">
                 <Sparkles className="w-3.5 h-3.5 text-[#0c7866]" />
-                <span>100% Free Leadership Application · Zero Fees</span>
+                <span>Official Leadership Nomination · NYIS 2027</span>
               </div>
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#111111] leading-tight">
-                Apply as a Campus Ambassador
+                Campus Ambassador — NYIS 2027
               </h1>
               <p className="text-[14.5px] text-[#2b2b28] mt-2 leading-relaxed">
-                Represent the United Youth Forum of Science and Research (UYFSR) at your school, college, or university. Lead campus science awareness, coordinate student delegations, and gain verified leadership credentials.
+                Represent the United Youth Forum of Science and Research (UYFSR) at your school, college, or university for the <strong className="text-[#111111]">National Youth Innovation Summit 2027</strong> (5–6 February 2027 · Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka). Lead campus outreach, coordinate Olympiad & project delegations, and earn verified leadership credentials.
               </p>
 
               {/* Verified Perks Grid */}
@@ -230,23 +230,23 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
                   <Award className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
                   <div className="text-[12.5px] text-[#2b2b28]">
                     <strong className="text-[#111111] block">Appointment Letter</strong>
-                    Official E-ID Card & verified certificate signed by CEO.
+                    Official E-ID Card & verified certificate signed by the CEO.
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2.5">
                   <Users className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
                   <div className="text-[12.5px] text-[#2b2b28]">
-                    <strong className="text-[#111111] block">National Delegation</strong>
-                    Lead institutional student teams at Eclipse 2026.
+                    <strong className="text-[#111111] block">NYIS 2027 Delegation</strong>
+                    Lead institutional student teams at National Youth Innovation Summit 2027.
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
                   <div className="text-[12.5px] text-[#2b2b28]">
-                    <strong className="text-[#111111] block">100% Free</strong>
-                    No registration fees or hidden charges whatsoever.
+                    <strong className="text-[#111111] block">Summit Recognition</strong>
+                    Priority summit coordination, secretariat honors & leadership portfolio.
                   </div>
                 </div>
               </div>
@@ -434,15 +434,12 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
                 </div>
               </div>
 
-              {/* Free Disclaimer Note */}
-              <div className="p-3.5 bg-[#0c7866]/5 border border-[#0c7866]/20 rounded-xs flex items-center justify-between gap-3 text-[12.5px] text-[#064e43]">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#0c7866] shrink-0" />
-                  <span>
-                    <strong>Notice:</strong> This is an official youth leadership appointment nomination. No payment is required.
-                  </span>
-                </div>
-                <span className="font-bold text-[#0c7866] shrink-0">100% Free</span>
+              {/* Official Secretariat Notice */}
+              <div className="p-3.5 bg-[#0c7866]/5 border border-[#0c7866]/20 rounded-xs flex items-center gap-2.5 text-[12.5px] text-[#064e43]">
+                <ShieldCheck className="w-4 h-4 text-[#0c7866] shrink-0" />
+                <span>
+                  <strong>NYIS 2027 Secretariat Notice:</strong> Selected Campus Ambassadors will be formally appointed to coordinate institutional delegations for National Youth Innovation Summit 2027 (5–6 Feb 2027, Bishwo Shahitto Kendro, Dhaka).
+                </span>
               </div>
 
               {/* Submit Button */}

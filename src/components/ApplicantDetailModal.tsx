@@ -327,17 +327,23 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
               {/* Payment Proof Screenshot + Executive Verify/Reject Actions */}
               <div className="pt-3 border-t border-[#e5e5e0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  {applicant.paymentProofImage ? (
+                  {applicant.paymentProofImage ? (() => {
+                    const authToken = typeof window !== 'undefined' ? localStorage.getItem('uyfsr_auth_token') || '' : ''
+                    const proofSrc =
+                      applicant.paymentProofImage.startsWith('/api/') && authToken
+                        ? `${applicant.paymentProofImage}${applicant.paymentProofImage.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}`
+                        : applicant.paymentProofImage
+                    return (
                     <>
                       <a
-                        href={applicant.paymentProofImage}
+                        href={proofSrc}
                         target="_blank"
                         rel="noreferrer"
                         className="block w-16 h-16 border border-[#dcdcd8] overflow-hidden shrink-0 hover:opacity-90"
                         title="Click to inspect full screenshot"
                       >
                         <img
-                          src={applicant.paymentProofImage}
+                          src={proofSrc}
                           alt="bKash/Nagad Payment Proof"
                           className="w-full h-full object-cover"
                         />
@@ -345,7 +351,7 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
                       <div className="text-[12px] text-[#2b2b28]">
                         <div className="font-semibold text-[#111111]">Payment Proof Screenshot Attached</div>
                         <a
-                          href={applicant.paymentProofImage}
+                          href={proofSrc}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[#0c7866] hover:underline font-medium"
@@ -354,7 +360,8 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
                         </a>
                       </div>
                     </>
-                  ) : (
+                    )
+                  })() : (
                     <div className="text-[12px] text-amber-800 italic">
                       No payment screenshot attached (legacy record).
                     </div>

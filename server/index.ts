@@ -3,6 +3,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import crypto from 'crypto'
+import { get as blobGet, put as blobPut } from '@vercel/blob'
 import { db, Executive, Application, StudentSubmission, Voucher, Message, Meeting, SiteContent } from './db.js'
 import { scrapeFacebookFeed } from './scraper.js'
 import {
@@ -179,7 +180,8 @@ await db.init()
 async function getAuthOfficer(req: Request): Promise<Executive | null> {
   const authHeader = req.headers['authorization'] as string
   const customHeader = req.headers['x-auth-token'] as string
-  const token = (authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : customHeader)?.trim()
+  const queryToken = typeof req.query?.token === 'string' ? req.query.token : ''
+  const token = (authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : customHeader || queryToken)?.trim()
   const executives = await db.get('executives')
 
   if (token) {
@@ -1361,6 +1363,30 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       .slice(0, 16)
       .toUpperCase()
 
+    // Offload payment proof screenshot to its own private Vercel Blob file
+    // so uyfsr_db.json stays lightweight (< 250 KB for 250+ participants) and never hits Vercel's 4.5 MB payload limit
+    let storedProofImage = paymentProofImage.trim()
+    if (process.env.BLOB_READ_WRITE_TOKEN && storedProofImage.startsWith('data:image/')) {
+      try {
+        const match = storedProofImage.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
+        if (match) {
+          const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase()
+          const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+          const imgBuffer = Buffer.from(match[2], 'base64')
+          const blobPath = `proofs/${trackingId}.${ext}`
+          await blobPut(blobPath, imgBuffer, {
+            access: 'private',
+            addRandomSuffix: false,
+            allowOverwrite: true,
+            contentType: mime
+          })
+          storedProofImage = `/api/applications/${encodeURIComponent(trackingId)}/proof`
+        }
+      } catch (proofErr) {
+        console.error('[PROOF BLOB UPLOAD FALLBACK]', proofErr)
+      }
+    }
+
     const newApp: Application = {
       id: uniqueAppId,
       trackingId,
@@ -1383,7 +1409,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       mfsTrxId: mfsCheck.trxId,
       paymentAmount,
       paymentAuditHash,
-      paymentProofImage: paymentProofImage.trim(),
+      paymentProofImage: storedProofImage,
       status: 'submitted',
       paymentStatus: 'pending_verification',
       createdAt: new Date().toISOString(),
@@ -1463,7 +1489,7 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
     const usedAmbIds = new Set(existingAmbApps.map((a) => a.id))
     let trackingId = ''
     do {
-      trackingId = `UYFSR-AMB-2026-${crypto.randomInt(100000, 1000000)}`
+      trackingId = `UYFSR-AMB-2027-${crypto.randomInt(100000, 1000000)}`
     } while (usedAmbTracking.has(trackingId.toUpperCase()))
     let uniqueAmbId = ''
     do {
@@ -1485,7 +1511,7 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
       email: email.trim().toLowerCase().slice(0, 120),
       phone: sanitizedPhone || undefined,
       institution: (institution || 'Independent Student Representative').trim().slice(0, 150),
-      program: 'Campus Ambassador Programme',
+      program: 'Campus Ambassador — NYIS 2027',
       category: 'Campus Ambassador',
       notes: notesSummary || 'Campus Ambassador Cohort 2026 Application',
       mfsMethod: 'free_ambassador',
@@ -1507,7 +1533,7 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
       success: true,
       trackingId,
       application: newApp,
-      message: 'Campus Ambassador application submitted successfully. No fee required.'
+      message: 'Campus Ambassador nomination for NYIS 2027 submitted successfully.'
     })
   } catch (err: any) {
     console.error('Ambassador apply error:', err)
@@ -1581,6 +1607,55 @@ app.get('/api/applications', async (req: Request, res: Response) => {
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
   )
   return res.json({ applications: sorted })
+})
+
+// Protected Endpoint: Stream offloaded payment proof screenshot from private Vercel Blob
+app.get('/api/applications/:id/proof', async (req: Request, res: Response) => {
+  try {
+    const officer = await getAuthOfficer(req)
+    if (!officer) {
+      return res.status(401).json({ error: 'Authentication required to inspect payment proof.' })
+    }
+    const rawId = decodeURIComponent(req.params.id).trim()
+    const rawLower = rawId.toLowerCase()
+    const apps = await db.get('applications')
+    const target = apps.find(
+      (a) =>
+        a.id === rawId ||
+        a.trackingId === rawId ||
+        a.id?.toLowerCase() === rawLower ||
+        a.trackingId?.toLowerCase() === rawLower
+    )
+    const tid = target?.trackingId || rawId
+
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      for (const ext of ['jpg', 'png', 'webp']) {
+        try {
+          const result = await blobGet(`proofs/${tid}.${ext}`, { access: 'private' })
+          if (result && result.statusCode === 200 && result.stream) {
+            const buf = Buffer.from(await new Response(result.stream).arrayBuffer())
+            res.setHeader('Content-Type', result.blob.contentType || `image/${ext === 'jpg' ? 'jpeg' : ext}`)
+            res.setHeader('Cache-Control', 'private, max-age=3600')
+            return res.send(buf)
+          }
+        } catch {
+          // Try next extension
+        }
+      }
+    }
+
+    if (target?.paymentProofImage?.startsWith('data:image/')) {
+      const m = target.paymentProofImage.match(/^data:(image\/[a-z+]+);base64,(.+)$/i)
+      if (m) {
+        res.setHeader('Content-Type', m[1])
+        return res.send(Buffer.from(m[2], 'base64'))
+      }
+    }
+
+    return res.status(404).json({ error: 'Payment proof screenshot not found.' })
+  } catch {
+    return res.status(500).json({ error: 'Failed to load payment proof screenshot.' })
+  }
 })
 
 // Executive / CEO: Verify or Reject bKash / Nagad Payment TrxID
