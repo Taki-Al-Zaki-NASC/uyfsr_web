@@ -493,13 +493,24 @@ app.get('/api/auth/ecard/:cardId', async (req: Request, res: Response) => {
 // Public Executive List (Security Hardened: active only, accessPin and password never exposed)
 app.get('/api/auth/executives', async (_req: Request, res: Response) => {
   const executives = await db.get('executives')
-  const combined = [...globalApprovedExecutives, ...executives]
   const uniqueMap = new Map<string, Executive>()
-  for (const e of combined) {
-    if (!uniqueMap.has(e.id)) uniqueMap.set(e.id, e)
+  // Authoritative persistent DB records always take priority
+  for (const e of executives) {
+    uniqueMap.set(e.id, e)
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    for (const e of globalApprovedExecutives) {
+      if (!uniqueMap.has(e.id)) uniqueMap.set(e.id, e)
+    }
   }
   const safeList = Array.from(uniqueMap.values())
-    .filter((e) => e.status !== 'pending' && e.status !== 'rejected' && e.status !== 'deactivated')
+    .filter(
+      (e) =>
+        e.status !== 'pending' &&
+        e.status !== 'rejected' &&
+        e.status !== 'deactivated' &&
+        (e as any).status !== 'suspended'
+    )
     .map(({ accessPin, password, ...rest }: any) => rest)
   return res.json({ executives: safeList })
 })
@@ -1306,7 +1317,16 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     const segmentCount = cleanSegments && cleanSegments.length > 0 ? cleanSegments.length : 1
     const baseFee = 350 * segmentCount
     const yearTag = cleanProgram.includes('2027') ? '2027' : '2026'
-    const trackingId = `UYFSR-APP-${yearTag}-${Math.floor(100000 + Math.random() * 900000)}`
+    const usedTrackingIds = new Set(allApps.map((a) => (a.trackingId || '').toUpperCase()))
+    const usedAppIds = new Set(allApps.map((a) => a.id))
+    let trackingId = ''
+    do {
+      trackingId = `UYFSR-APP-${yearTag}-${crypto.randomInt(100000, 1000000)}`
+    } while (usedTrackingIds.has(trackingId.toUpperCase()))
+    let uniqueAppId = ''
+    do {
+      uniqueAppId = `app-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`
+    } while (usedAppIds.has(uniqueAppId))
     let referredBy: string | undefined = undefined
     let paymentAmount = baseFee
     let cleanVoucher: string | undefined = undefined
@@ -1342,7 +1362,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       .toUpperCase()
 
     const newApp: Application = {
-      id: `app-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      id: uniqueAppId,
       trackingId,
       name: name.trim().slice(0, 120),
       email: cleanEmail.slice(0, 120),
@@ -1438,7 +1458,17 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
       }
     }
 
-    const trackingId = `UYFSR-AMB-2026-${Math.floor(100000 + Math.random() * 900000)}`
+    const existingAmbApps = await db.get('applications')
+    const usedAmbTracking = new Set(existingAmbApps.map((a) => (a.trackingId || '').toUpperCase()))
+    const usedAmbIds = new Set(existingAmbApps.map((a) => a.id))
+    let trackingId = ''
+    do {
+      trackingId = `UYFSR-AMB-2026-${crypto.randomInt(100000, 1000000)}`
+    } while (usedAmbTracking.has(trackingId.toUpperCase()))
+    let uniqueAmbId = ''
+    do {
+      uniqueAmbId = `app-amb-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`
+    } while (usedAmbIds.has(uniqueAmbId))
 
     const notesSummary = [
       gradeYear ? `Academic Year / Class: ${String(gradeYear).trim()}` : '',
@@ -1449,7 +1479,7 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
     ].filter(Boolean).join('\n')
 
     const newApp: Application = {
-      id: `app-amb-${Date.now()}`,
+      id: uniqueAmbId,
       trackingId,
       name: name.trim().slice(0, 120),
       email: email.trim().toLowerCase().slice(0, 120),

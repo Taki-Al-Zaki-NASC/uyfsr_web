@@ -902,6 +902,49 @@ class JsonDatabase {
     return this.writePromise
   }
 
+  private async persistConditional(): Promise<void> {
+    if (!this.cache) return
+    const payload = JSON.stringify(this.cache, null, 2)
+    if (useVercelBlob()) {
+      const putRes = await blobPut(BLOB_DB_PATH, payload, {
+        access: 'private',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: 'application/json',
+        ...(this.lastBlobEtag ? { ifMatch: this.lastBlobEtag } : {})
+      })
+      this.lastBlobEtag = (putRes as any)?.etag || undefined
+      this.lastBlobSyncAt = Date.now()
+    }
+    await fs.writeFile(DB_FILE, payload, 'utf-8').catch(() => {})
+  }
+
+  private async runAtomicMutation(mutator: () => boolean | void): Promise<boolean> {
+    const maxAttempts = useVercelBlob() ? 6 : 1
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      await this.ensureFresh(true)
+      const shouldPersist = mutator()
+      if (shouldPersist === false) return false
+      try {
+        await this.persistConditional()
+        return true
+      } catch (err: any) {
+        const isConflict =
+          err?.name === 'BlobPreconditionFailedError' ||
+          err?.statusCode === 412 ||
+          String(err?.message || '').toLowerCase().includes('precondition')
+        if (isConflict && attempt < maxAttempts - 1) {
+          // Another concurrent request updated the cloud blob first — re-fetch latest and retry
+          this.lastBlobEtag = undefined
+          await new Promise((r) => setTimeout(r, 40 + Math.floor(Math.random() * 120)))
+          continue
+        }
+        throw err
+      }
+    }
+    return false
+  }
+
   async get<K extends keyof DatabaseSchema>(table: K): Promise<DatabaseSchema[K]> {
     await this.ensureFresh(false)
     return this.cache![table]
@@ -916,18 +959,31 @@ class JsonDatabase {
   }
 
   async setSiteContent(content: SiteContent): Promise<void> {
-    await this.ensureFresh(true)
-    this.cache!.siteContent = content
-    await this.persist()
+    await this.runAtomicMutation(() => {
+      this.cache!.siteContent = content
+      return true
+    })
   }
 
   async insert<K extends Exclude<keyof DatabaseSchema, 'siteContent'>>(
     table: K,
     item: DatabaseSchema[K][number]
   ): Promise<void> {
-    await this.ensureFresh(true)
-    ;(this.cache![table] as any[]).push(item)
-    await this.persist()
+    await this.runAtomicMutation(() => {
+      const list = this.cache![table] as any[]
+      // Prevent duplicate record insertion on retry
+      const itemId = (item as any)?.id
+      const itemTracking = (item as any)?.trackingId
+      const alreadyExists = list.some(
+        (existing) =>
+          (itemId && existing?.id === itemId) ||
+          (itemTracking && existing?.trackingId === itemTracking)
+      )
+      if (!alreadyExists) {
+        list.push(item)
+      }
+      return true
+    })
   }
 
   async update<K extends Exclude<keyof DatabaseSchema, 'siteContent'>>(
@@ -935,33 +991,34 @@ class JsonDatabase {
     predicate: (item: DatabaseSchema[K][number]) => boolean,
     updater: (item: DatabaseSchema[K][number]) => void
   ): Promise<boolean> {
-    await this.ensureFresh(true)
-    const list = this.cache![table] as any[]
-    const target = list.find(predicate)
-    if (!target) return false
-    updater(target)
-    await this.persist()
-    return true
+    return this.runAtomicMutation(() => {
+      const list = this.cache![table] as any[]
+      const target = list.find(predicate)
+      if (!target) return false
+      updater(target)
+      return true
+    })
   }
 
   async set<K extends keyof DatabaseSchema>(table: K, data: DatabaseSchema[K]): Promise<void> {
-    await this.ensureFresh(true)
-    this.cache![table] = data
-    await this.persist()
+    await this.runAtomicMutation(() => {
+      this.cache![table] = data
+      return true
+    })
   }
 
   async delete<K extends Exclude<keyof DatabaseSchema, 'siteContent'>>(
     table: K,
     predicate: (item: DatabaseSchema[K][number]) => boolean
   ): Promise<boolean> {
-    await this.ensureFresh(true)
-    const list = this.cache![table] as any[]
-    const initialLen = list.length
-    const remaining = list.filter((item) => !predicate(item))
-    if (remaining.length === initialLen) return false
-    ;(this.cache![table] as any[]) = remaining
-    await this.persist()
-    return true
+    return this.runAtomicMutation(() => {
+      const list = this.cache![table] as any[]
+      const initialLen = list.length
+      const remaining = list.filter((item) => !predicate(item))
+      if (remaining.length === initialLen) return false
+      ;(this.cache![table] as any[]) = remaining
+      return true
+    })
   }
 }
 
