@@ -314,11 +314,11 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="UYFSR Logo" className="w-7 h-7 object-contain" />
-            <div className="text-left leading-none hidden sm:block">
+          <div className="flex items-center gap-2.5">
+            <img src="/favicon.svg" alt="UYFSR" className="w-7 h-7 object-contain rounded-xs shrink-0" />
+            <div className="text-left leading-tight">
               <div className="font-serif font-bold text-[15px] text-[#111111]">UYFSR</div>
-              <div className="text-[11px] text-[#064e43] uppercase font-medium">Official Enrolment</div>
+              <div className="text-[10.5px] text-[#064e43] uppercase font-semibold tracking-wider">Official Enrolment</div>
             </div>
           </div>
         </div>
