@@ -315,9 +315,9 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
  * Georgia/Erode serif typography, #0c7866 emerald accent, authentic dossier table & 3-stage pipeline.
  */
 export async function sendRegistrationEmail(app: Application) {
-  const isWaived = app.paymentStatus === 'waived'
-  const paymentMethodLabel = isWaived ? 'Executive Referral Waiver' : `${(app.mfsMethod || 'bkash').toUpperCase()}`
-  const trxLabel = isWaived ? 'Official Waiver Applied' : (app.mfsTrxId || 'Recorded')
+  const isWaived = app.paymentStatus === 'waived' || !app.mfsTrxId
+  const paymentMethodLabel = isWaived ? 'Direct Summit Enrolment' : `${(app.mfsMethod || 'bkash').toUpperCase()}`
+  const trxLabel = isWaived ? (app.paymentAuditHash || 'Verified in Registry') : (app.mfsTrxId || 'Recorded')
 
   const safeName = escapeHtml(app.name)
   const safeProgram = escapeHtml(app.program)
@@ -418,10 +418,10 @@ CENTRAL SECRETARIAT CONTACT:
           <tr>
             <td style="padding: 32px 32px 24px 32px; border-bottom: 1px solid #ecece9;">
               <div style="display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.08em; color: #064e43; background-color: #e6f4f1; padding: 4px 10px; margin-bottom: 14px;">
-                UYFSR Registry Confirmation · 2026
+                UYFSR Registry Confirmation · 2027
               </div>
               <h1 style="margin: 0 0 10px 0; font-family: 'Erode', Georgia, serif; font-size: 26px; font-weight: 500; color: #111111; line-height: 1.15; letter-spacing: -0.025em;">
-                Application & Payment Received
+                Registration Confirmed
               </h1>
               <p style="margin: 0; font-family: 'Erode', Georgia, serif; font-size: 15px; line-height: 1.5; color: #2b2b28;">
                 Thank you, <strong style="color: #111111;">${safeName}</strong>. Your enrolment submission for <strong style="color: #111111;">${safeProgram}</strong> has been logged in the UYFSR central registry.
@@ -479,10 +479,10 @@ CENTRAL SECRETARIAT CONTACT:
                         </td>
                         <td style="padding-left: 10px;">
                           <div style="font-family: 'Erode', Georgia, serif; font-size: 14px; font-weight: 600; color: #111111;">
-                            Stage 1: Enrolment Form & Payment Received
+                            Stage 1: Enrolment Form &amp; Segment Details Logged
                           </div>
                           <div style="font-family: 'Erode', Georgia, serif; font-size: 12.5px; color: #0c7866; font-weight: 500;">
-                            Status: Completed (${isWaived ? 'Sponsor Waiver' : `${(app.mfsMethod || 'bkash').toUpperCase()} MFS Verified`})
+                            Status: Completed (Registered in Central Registry)
                           </div>
                         </td>
                       </tr>
