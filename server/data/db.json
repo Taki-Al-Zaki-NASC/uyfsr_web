@@ -488,68 +488,7 @@
       "visionTitle": "Our Vision",
       "visionText": "Our vision is to build a generation that is curious, creative, knowledgeable, and passionate about research and scientific exploration. We aspire to make research more accessible and familiar to students and people from different backgrounds, encouraging them to explore new possibilities, challenge existing ideas, and contribute to the advancement of knowledge."
     },
-    "events": [
-      {
-        "id": "eclipse-2026",
-        "title": "National Science Eclipse 2026",
-        "dateDisplay": {
-          "days": "16–18",
-          "monthYear": "April 2026",
-          "duration": "3-Day Event"
-        },
-        "category": "Science Fair & Olympiad",
-        "uyfsrRole": "Lead Organizer",
-        "organizer": "United Youth Forum of Science and Research (UYFSR)",
-        "detailsNote": "Official UYFSR Flagship Program",
-        "description": "Our flagship national science festival uniting young researchers, students, and aspiring innovators through project exhibitions, science competitions, and theoretical problem-solving olympiads.",
-        "status": "Upcoming 2026"
-      },
-      {
-        "id": "junior-talent-season-1",
-        "title": "KIDLON Presents Junior Talent Award – Season 1",
-        "dateDisplay": {
-          "days": "18",
-          "monthYear": "July 2026",
-          "duration": "21-Day Event"
-        },
-        "category": "Talent & Research Search",
-        "uyfsrRole": "Community Partner",
-        "organizer": "TWIMBOL (Presented by KIDLON)",
-        "detailsNote": "Venue Partner: KIDLON",
-        "description": "A 21-day youth talent discovery program empowering school and college students to showcase original ideas, discover research interests, and receive structured mentorship.",
-        "status": "Scheduled"
-      },
-      {
-        "id": "junior-startup-season-1",
-        "title": "Junior Startup Challenge – Season 1",
-        "dateDisplay": {
-          "days": "3",
-          "monthYear": "September 2026",
-          "duration": "Full-Day Summit"
-        },
-        "category": "Innovation & Project Showcase",
-        "uyfsrRole": "Community Partner",
-        "organizer": "TWIMBOL",
-        "detailsNote": "Innovation & Startup Exhibition",
-        "description": "Encouraging young innovators to turn scientific inquiry and creative prototypes into meaningful societal solutions and community ventures.",
-        "status": "Scheduled"
-      },
-      {
-        "id": "journalism-carnival-2025",
-        "title": "1st National Journalism Carnival 2025",
-        "dateDisplay": {
-          "days": "17–19",
-          "monthYear": "October 2025",
-          "duration": "3-Day Event"
-        },
-        "category": "Workshops & Media",
-        "uyfsrRole": "Workshop Partner",
-        "organizer": "Adamjee School News Network & Communication Club",
-        "detailsNote": "Scientific Communication Sessions",
-        "description": "Specialized three-day educational carnival promoting scientific communication, objective reporting, and analytical journalism among youth.",
-        "status": "Completed"
-      }
-    ],
+    "events": [],
     "partners": [
       {
         "id": "p-twimbol",

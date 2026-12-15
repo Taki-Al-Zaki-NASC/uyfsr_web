@@ -541,10 +541,6 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                           className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none cursor-pointer"
                         >
                           <option value="National Youth Innovation Summit 2027">National Youth Innovation Summit 2027 (5–6 Feb 2027)</option>
-                          <option value="National Science Eclipse 2026">National Science Eclipse 2026</option>
-                          <option value="Junior Talent Award – Season 1">Junior Talent Award – Season 1</option>
-                          <option value="Junior Startup Challenge">Junior Startup Challenge</option>
-                          <option value="Research Methodology Workshops">Research Methodology Workshops</option>
                         </select>
                       </div>
                     </div>

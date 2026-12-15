@@ -262,54 +262,6 @@ export const defaultSiteContent: SiteContent = {
       description:
         'A dynamic national platform bringing together aspiring innovators, young researchers, science enthusiasts, and creative minds across 10 Solo & Team segments — Astronomy & Astrophysics, Science, IQ & IT Olympiads, Art, Extempore Speech, Sci-Fi Writing, Project Display, Wall Magazine, and Photography.',
       status: 'Upcoming 2027'
-    },
-    {
-      id: 'eclipse-2026',
-      title: 'National Science Eclipse 2026',
-      dateDisplay: { days: '16–18', monthYear: 'April 2026', duration: '3-Day Event' },
-      category: 'Science Fair & Olympiad',
-      uyfsrRole: 'Lead Organizer',
-      organizer: 'United Youth Forum of Science and Research (UYFSR)',
-      detailsNote: 'Official UYFSR Flagship Program',
-      description:
-        'Our flagship national science festival uniting young researchers, students, and aspiring innovators through project exhibitions, science competitions, and theoretical problem-solving olympiads.',
-      status: 'Upcoming 2026'
-    },
-    {
-      id: 'junior-talent-season-1',
-      title: 'KIDLON Presents Junior Talent Award – Season 1',
-      dateDisplay: { days: '18', monthYear: 'July 2026', duration: '21-Day Event' },
-      category: 'Talent & Research Search',
-      uyfsrRole: 'Community Partner',
-      organizer: 'TWIMBOL (Presented by KIDLON)',
-      detailsNote: 'Venue Partner: KIDLON',
-      description:
-        'A 21-day youth talent discovery program empowering school and college students to showcase original ideas, discover research interests, and receive structured mentorship.',
-      status: 'Scheduled'
-    },
-    {
-      id: 'junior-startup-season-1',
-      title: 'Junior Startup Challenge – Season 1',
-      dateDisplay: { days: '3', monthYear: 'September 2026', duration: 'Full-Day Summit' },
-      category: 'Innovation & Project Showcase',
-      uyfsrRole: 'Community Partner',
-      organizer: 'TWIMBOL',
-      detailsNote: 'Innovation & Startup Exhibition',
-      description:
-        'Encouraging young innovators to turn scientific inquiry and creative prototypes into meaningful societal solutions and community ventures.',
-      status: 'Scheduled'
-    },
-    {
-      id: 'journalism-carnival-2025',
-      title: '1st National Journalism Carnival 2025',
-      dateDisplay: { days: '17–19', monthYear: 'October 2025', duration: '3-Day Event' },
-      category: 'Workshops & Media',
-      uyfsrRole: 'Workshop Partner',
-      organizer: 'Adamjee School News Network & Communication Club',
-      detailsNote: 'Scientific Communication Sessions',
-      description:
-        'Specialized three-day educational carnival promoting scientific communication, objective reporting, and analytical journalism among youth.',
-      status: 'Completed'
     }
   ],
   partners: [
@@ -829,6 +781,17 @@ class JsonDatabase {
           this.cache.siteContent = structuredClone(defaultSiteContent)
           changed = true
         } else if (Array.isArray(this.cache.siteContent.events)) {
+          const legacyIds = new Set([
+            'eclipse-2026',
+            'junior-talent-season-1',
+            'junior-startup-season-1',
+            'journalism-carnival-2025'
+          ])
+          const beforeLen = this.cache.siteContent.events.length
+          this.cache.siteContent.events = this.cache.siteContent.events.filter((ev) => !legacyIds.has(ev.id))
+          if (this.cache.siteContent.events.length !== beforeLen) {
+            changed = true
+          }
           const hasNyis = this.cache.siteContent.events.some((ev) => ev.id === 'nyis-2027')
           if (!hasNyis) {
             this.cache.siteContent.events.unshift(structuredClone(defaultSiteContent.events[0]))
