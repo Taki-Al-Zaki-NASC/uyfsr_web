@@ -731,21 +731,21 @@ export const UYFSR_ORG_KNOWLEDGE_ITEMS: OrgKnowledgeItem[] = [
       'আবেদন করার নিয়ম', 'অংশগ্রহণ করার নিয়ম', 'রেজিস্ট্রেশন করতে চাই'
     ],
     topic: 'registration',
-    bn: `📝 **National Youth Innovation Summit 2027 (NYIS 2027) রেজিস্ট্রেশনের সহজ ৪টি ধাপ:**\n\n` +
-      `১. **ক্যাটাগরি ও সেগমেন্ট নির্বাচন:** Registration পেজে গিয়ে আপনার Participant Category, নির্দিষ্ট Class এবং Solo/Team সেগমেন্ট সিলেক্ট করুন (টিম সেগমেন্টে টিমের নাম ও সব টিমমেটের নাম দেওয়া বাধ্যতামূলক)।\n` +
-      `২. **রেজিস্ট্রেশন ফি ও ভাউচার:** প্রতি সেগমেন্টের ফি ৳৩৫০ (একাধিক সেগমেন্টে ফি গুণ হবে)। কোনো Executive Referral Voucher থাকলে ২০% ছাড় (৳২৮০/সেগমেন্ট) পাবেন।\n` +
-      `৩. **বিকাশ / নগদ পেমেন্ট ও স্ক্রিনশট:** অফিসিয়াল Personal নম্বর \`01969510239\`-এ Send Money করে ১০-অক্ষরের **TrxID** লিখুন এবং পেমেন্ট কনফার্মেশন স্ক্রিনশট আপলোড করুন।\n` +
-      `৪. **ইনস্ট্যান্ট রিসিপ্ট:** সাবমিট করার সাথে সাথেই আপনার অফিসিয়াল Tracking ID সহ রিসিপ্ট (PNG) অটো-ডাউনলোড হয়ে যাবে!`,
+    bn: `📝 **National Youth Innovation Summit 2027 (NYIS 2027) রেজিস্ট্রেশনের সহজ ধাপ:**\n\n` +
+      `১. **তথ্য ও ক্যাটাগরি নির্বাচন:** Registration পেজে গিয়ে আপনার নাম, ইমেইল, ১১ ডিজিটের মোবাইল নম্বর, প্রতিষ্ঠান, Participant Category ও নির্দিষ্ট Class নির্বাচন করুন।\n` +
+      `২. **সেগমেন্ট ও টিম:** আপনার পছন্দের Solo বা Team সেগমেন্ট সিলেক্ট করুন (টিম সেগমেন্টে টিমের নাম ও সব টিমমেটের নাম দেওয়া বাধ্যতামূলক)।\n` +
+      `৩. **সাবমিশন আপলোড:** Wall Magazine, Photography, Sci-Fi Story Writing অথবা Project Display সিলেক্ট করলে ফর্মের মধ্যেই সরাসরি আপনার এন্ট্রি/ছবি জমা দিন।\n` +
+      `৪. **ইনস্ট্যান্ট রিসিপ্ট:** "Proceed to Registration" বাটনে ক্লিক করার সাথে সাথেই আপনার অফিসিয়াল Tracking ID সহ রিসিপ্ট (PNG) অটো-ডাউনলোড হয়ে যাবে!`,
     banglish: `📝 **NYIS 2027 Registration Steps:**\n\n` +
-      `1. **Category & Segments:** Registration page-e giye Category, Class ar Solo/Team segments select korun (Team segment-e Team Name ar sob teammate-er name mandatory).\n` +
-      `2. **Fee & Voucher:** Per segment ৳350 (multiple segments-e multiply hobe). Executive Referral Voucher thakle 20% discount (৳280/segment).\n` +
-      `3. **bKash/Nagad + Screenshot:** \`01969510239\`-e Send Money kore TrxID bosiye payment screenshot upload korun.\n` +
-      `4. **Auto Receipt:** Submit korar sathe sathei Official Tracking ID soho receipt auto-download hoye jabe!`,
-    en: `📝 **Official 4-Step Registration Guide for National Youth Innovation Summit 2027 (NYIS 2027):**\n\n` +
-      `1. **Select Category & Segments:** Choose your Participant Category, specific Class/Level, and Solo/Team segments (Team Name and all teammate full names are mandatory for Team Segments).\n` +
-      `2. **Fee & Executive Voucher:** Standard fee is ৳350 per segment (scales automatically for multiple segments). Apply a verified Executive Referral Voucher for an automatic **20% discount** (৳280/segment).\n` +
-      `3. **bKash / Nagad Payment & Proof:** Send Money to \`01969510239\`, enter your **TrxID**, and upload your confirmation screenshot.\n` +
-      `4. **Instant Receipt Download:** Upon submission, your official NYIS 2027 Receipt (PNG) with Tracking ID downloads automatically.`,
+      `1. **Info & Category:** Registration page-e giye Name, Email, 11-digit Phone, Institution, Category ar Class select korun.\n` +
+      `2. **Segments & Team:** Solo/Team segments select korun (Team segment-e Team Name ar sob teammate-er name mandatory).\n` +
+      `3. **Segment Submissions:** Wall Magazine, Photography, Sci-Fi Story ba Project Display hole form-er moddhei direct upload/submit korun.\n` +
+      `4. **Auto Receipt:** "Proceed to Registration" click korlei Official Tracking ID soho receipt auto-download hoye jabe!`,
+    en: `📝 **Official Registration Guide for National Youth Innovation Summit 2027 (NYIS 2027):**\n\n` +
+      `1. **Participant Details:** Enter your full name, email, 11-digit phone number, institution, Participant Category, and specific Class/Level.\n` +
+      `2. **Segments & Team Roster:** Choose your Solo/Team segments (Team Name and all teammate full names are mandatory for Team Segments).\n` +
+      `3. **Segment Submissions:** Upload your Wall Magazine, Photography entry, Sci-Fi Story, or Project Display details directly in the form.\n` +
+      `4. **Instant Receipt Download:** Click "Proceed to Registration" to receive your Tracking ID and automatic official NYIS 2027 Receipt (PNG).`,
     actionLink: { label: 'Register for NYIS 2027', href: '#register', view: 'register' }
   },
 

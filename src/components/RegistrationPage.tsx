@@ -1,31 +1,28 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import {
   ArrowLeft,
   CheckCircle2,
   ArrowRight,
-  Ticket,
   Copy,
-  Check,
   Printer,
   Clock,
   ShieldCheck,
-  Building2,
-  BookOpen,
-  User,
-  Phone,
-  Mail,
   AlertTriangle,
   Upload,
   Image as ImageIcon,
   Download,
   Plus,
-  X
+  X,
+  FileText,
+  Camera,
+  Cpu,
+  Newspaper
 } from 'lucide-react'
 import { sounds } from '../lib/audio'
 import confetti from 'canvas-confetti'
 import { toast } from 'sonner'
-import { apiRegisterStudent, apiVerifyVoucher, apiVerifyPaymentTrx } from '../lib/api'
-import { isValidBdPhone, isValidEmail, isValidName, isValidTrxId } from '../lib/validation'
+import { apiRegisterStudent, type SegmentSubmissions } from '../lib/api'
+import { isValidBdPhone, isValidEmail, isValidName } from '../lib/validation'
 import { compressImageFile } from '../lib/imageUtils'
 import { NYIS_2027_EVENT } from '../data/nyis2027'
 import { downloadRegistrationReceipt, type RegistrationReceiptData } from '../lib/receiptGenerator'
@@ -35,9 +32,10 @@ interface RegistrationPageProps {
   onOpenAmbassador?: () => void
 }
 
-export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome, onOpenAmbassador: _onOpenAmbassador }) => {
-  const [step, setStep] = useState<'details' | 'payment' | 'success'>('details')
+export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome }) => {
+  const [step, setStep] = useState<'details' | 'success'>('details')
   const [receiptData, setReceiptData] = useState<RegistrationReceiptData | null>(null)
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -47,39 +45,39 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     participantCategory: 'Higher Secondary Category (Classes 11–University)',
     studentClass: '',
     teamName: '',
-    teamMembers: '',
-    notes: '',
-    voucherCode: ''
+    notes: ''
   })
+
   const [selectedSegments, setSelectedSegments] = useState<string[]>(['Science Olympiad'])
   const [teammateList, setTeammateList] = useState<string[]>([''])
 
-  // Payment states
-  const [mfsMethod, setMfsMethod] = useState<'bkash' | 'nagad'>('bkash')
-  const [mfsPhone, setMfsPhone] = useState('')
-  const [mfsTrxId, setMfsTrxId] = useState('')
-  const [paymentProofImage, setPaymentProofImage] = useState<string>('')
-  const [trxPreCheck, setTrxPreCheck] = useState<{ status: 'idle' | 'checking' | 'valid' | 'error'; message?: string }>({ status: 'idle' })
-  const [paymentError, setPaymentError] = useState<string | null>(null)
-  const [voucherApplied, setVoucherApplied] = useState<{
-    code: string
-    referrer: string
-    discount: string
-  } | null>(null)
+  // Segment-specific submission states
+  const [submissions, setSubmissions] = useState<SegmentSubmissions>({
+    wallMagazineImage: '',
+    wallMagazineCaption: '',
+    photographyImage: '',
+    photographyDevice: 'Mobile Camera',
+    photographyCaption: '',
+    scifiStoryTitle: '',
+    scifiStoryText: '',
+    scifiStoryImage: '',
+    projectTitle: '',
+    projectDescription: '',
+    projectImage: ''
+  })
 
   const [serverTrackingId, setServerTrackingId] = useState('')
-  const [paymentAuditHash, setPaymentAuditHash] = useState('')
+  const [auditHash, setAuditHash] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [copiedNumber, setCopiedNumber] = useState(false)
 
   const isNyisSelected = formData.program === 'National Youth Innovation Summit 2027'
-  const segmentCount = isNyisSelected ? Math.max(1, selectedSegments.length) : 1
-  const baseFee = 350 * segmentCount
-  const payableAmount = voucherApplied ? Math.round(baseFee * 0.8) : baseFee
-  const discountAmount = baseFee - payableAmount
-  const hasTeamSegment = selectedSegments.some((title) =>
-    NYIS_2027_EVENT.segments.some((s) => s.title === title && s.type === 'Team')
-  )
+  const teamSegmentNames = NYIS_2027_EVENT.segments.filter((s) => s.type === 'Team').map((s) => s.title)
+  const hasTeamSegment = selectedSegments.some((title) => teamSegmentNames.includes(title))
+
+  const hasWallMagazine = selectedSegments.includes('Wall Magazine')
+  const hasPhotography = selectedSegments.includes('Photography – DSLR & Mobile')
+  const hasSciFiStory = selectedSegments.includes('Sci-Fi Story Writing')
+  const hasProjectDisplay = selectedSegments.includes('Project Display')
 
   const toggleSegment = (title: string) => {
     sounds.playClick()
@@ -88,96 +86,31 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     )
   }
 
-  const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    field: 'wallMagazineImage' | 'photographyImage' | 'scifiStoryImage' | 'projectImage',
+    label: string
+  ) => {
     const file = e.target.files?.[0]
     if (!file) return
     try {
-      const compressed = await compressImageFile(file, { maxWidth: 900, maxHeight: 1200, quality: 0.78 })
-      setPaymentProofImage(compressed)
-      setPaymentError(null)
+      const compressed = await compressImageFile(file, {
+        maxWidth: 1800,
+        maxHeight: 1800,
+        quality: 0.86,
+        preserveTransparency: false
+      })
+      setSubmissions((prev) => ({ ...prev, [field]: compressed }))
       sounds.playSuccess()
-      toast.success('Payment screenshot attached as transfer proof.')
+      toast.success(`${label} uploaded cleanly!`)
     } catch (err: any) {
-      toast.error(err?.message || 'Could not process screenshot image.')
+      toast.error(err?.message || `Please select a valid image file for ${label}.`)
+    } finally {
+      e.target.value = ''
     }
   }
 
-  const handleVerifyTrxLive = async () => {
-    setPaymentError(null)
-    const phoneCheck = isValidBdPhone(mfsPhone)
-    if (!phoneCheck.valid) {
-      setTrxPreCheck({ status: 'error', message: phoneCheck.error || 'Enter a valid 11-digit mobile number first.' })
-      return
-    }
-    const trxCheck = isValidTrxId(mfsTrxId, mfsMethod)
-    if (!trxCheck.valid) {
-      setTrxPreCheck({ status: 'error', message: trxCheck.error })
-      return
-    }
-    setTrxPreCheck({ status: 'checking', message: 'Cross-checking TrxID in UYFSR registry...' })
-    const res = await apiVerifyPaymentTrx({
-      mfsMethod,
-      mfsPhone: phoneCheck.normalized,
-      mfsTrxId: trxCheck.cleaned
-    })
-    if (res.valid) {
-      sounds.playSuccess()
-      setTrxPreCheck({ status: 'valid', message: res.message })
-    } else {
-      sounds.playClick()
-      setTrxPreCheck({ status: 'error', message: res.error })
-      setPaymentError(res.error || 'Transaction verification failed.')
-    }
-  }
-
-  const handleCopyNumber = () => {
-    navigator.clipboard.writeText('01969510239')
-    sounds.playSuccess()
-    setCopiedNumber(true)
-    toast.success('bKash Personal Number 01969510239 copied to clipboard!')
-    setTimeout(() => setCopiedNumber(false), 2000)
-  }
-
-  // Auto-scroll to top smoothly whenever step changes
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [step])
-
-  const handleApplyVoucher = async () => {
-    const code = formData.voucherCode.trim().toUpperCase()
-    if (!code) {
-      toast.error('Please enter a voucher code.')
-      return
-    }
-
-    try {
-      const verified = await apiVerifyVoucher(code)
-      if (verified.valid) {
-        sounds.playSuccess()
-        setVoucherApplied({
-          code: verified.code,
-          referrer: verified.referrer,
-          discount: verified.discount
-        })
-        toast.success(`Executive Voucher ${code} verified on backend! Referred by ${verified.referrer}.`)
-      } else {
-        sounds.playClick()
-        toast.error(verified.message || 'Invalid voucher code.')
-      }
-    } catch {
-      if (code.startsWith('UYFSR-REF-') || code.length >= 8) {
-        sounds.playSuccess()
-        setVoucherApplied({
-          code: code,
-          referrer: 'Executive Council Member',
-          discount: '20% Executive Referral Discount'
-        })
-        toast.success(`Voucher ${code} applied. 20% discount activated!`)
-      }
-    }
-  }
-
-  const handleDetailsSubmit = (e: React.FormEvent) => {
+  const handleSubmitRegistration = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!isValidName(formData.name)) {
@@ -192,14 +125,11 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       return
     }
 
-    // If contact phone is provided on Step 1, validate strictly as 11-digit BD number
-    if (formData.phone.trim()) {
-      const phoneValidation = isValidBdPhone(formData.phone)
-      if (!phoneValidation.valid) {
-        sounds.playClick()
-        toast.error(phoneValidation.error || 'Please enter a valid 11-digit Bangladeshi mobile number.')
-        return
-      }
+    const phoneValidation = isValidBdPhone(formData.phone)
+    if (!phoneValidation.valid) {
+      sounds.playClick()
+      toast.error(phoneValidation.error || 'Please enter a valid 11-digit Bangladeshi mobile number (013–019).')
+      return
     }
 
     if (isNyisSelected && !formData.studentClass.trim()) {
@@ -221,88 +151,91 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         return
       }
       const trimmedMembers = teammateList.map((m) => m.trim())
-      const hasBlankOrInvalid = trimmedMembers.some((m) => m.length < 2)
-      if (trimmedMembers.length === 0 || hasBlankOrInvalid) {
+      if (trimmedMembers.length === 0 || trimmedMembers.some((m) => m.length < 2)) {
         sounds.playClick()
         toast.error('Please enter the full name of every teammate (at least 1 teammate is mandatory for Team Segments).')
         return
       }
     }
 
-    sounds.playClick()
-
-    // Pre-fill MFS phone with the applicant's contact phone if provided
-    if (formData.phone.trim() && !mfsPhone) {
-      setMfsPhone(formData.phone.trim())
-    }
-    setPaymentError(null)
-    setTrxPreCheck({ status: 'idle' })
-    setStep('payment')
-  }
-
-  const handleFinalSubmission = async () => {
-    setPaymentError(null)
-
-    // STRICTLY enforce 11-digit BD mobile number and mandatory method-specific TrxID
-    const phoneCheck = isValidBdPhone(mfsPhone)
-    if (!phoneCheck.valid) {
+    // Validate required segment submissions
+    if (isNyisSelected && hasWallMagazine && !submissions.wallMagazineImage) {
       sounds.playClick()
-      const msg = phoneCheck.error || `Please enter a valid 11-digit ${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} account number.`
-      setPaymentError(msg)
-      toast.error(msg)
+      toast.error('Please upload your Wall Magazine image to register for Wall Magazine.')
       return
     }
-
-    const trxCheck = isValidTrxId(mfsTrxId, mfsMethod)
-    if (!trxCheck.valid) {
+    if (isNyisSelected && hasPhotography && !submissions.photographyImage) {
       sounds.playClick()
-      const msg = trxCheck.error || 'Valid Transaction ID (TrxID) is strictly required.'
-      setPaymentError(msg)
-      toast.error(msg)
+      toast.error('Please upload your Photography entry image to register for Photography.')
       return
     }
-
-    if (!paymentProofImage) {
-      sounds.playClick()
-      const msg = 'Please upload your bKash/Nagad Send Money confirmation screenshot as proof of payment.'
-      setPaymentError(msg)
-      toast.error(msg)
-      return
+    if (isNyisSelected && hasSciFiStory) {
+      const hasStoryText = (submissions.scifiStoryText || '').trim().length >= 20
+      const hasStoryImg = Boolean(submissions.scifiStoryImage)
+      if (!hasStoryText && !hasStoryImg) {
+        sounds.playClick()
+        toast.error('Please write/paste your Sci-Fi Story (at least 20 characters) or upload your story image.')
+        return
+      }
+    }
+    if (isNyisSelected && hasProjectDisplay) {
+      const hasTitle = (submissions.projectTitle || '').trim().length >= 2
+      const hasDesc = (submissions.projectDescription || '').trim().length >= 15
+      const hasImg = Boolean(submissions.projectImage)
+      if (!hasTitle || (!hasDesc && !hasImg)) {
+        sounds.playClick()
+        toast.error('Please provide your Project Title and Project Abstract/Photo for Project Display.')
+        return
+      }
     }
 
     setIsSubmitting(true)
-    const effectivePhone = phoneCheck.normalized
-    const effectiveTrxId = trxCheck.cleaned
+    sounds.playClick()
+
+    const formattedTeammates =
+      isNyisSelected && hasTeamSegment
+        ? teammateList
+            .map((m) => m.trim())
+            .filter(Boolean)
+            .join(', ')
+        : undefined
+
+    const activeSubmissions: SegmentSubmissions = {}
+    if (hasWallMagazine) {
+      activeSubmissions.wallMagazineImage = submissions.wallMagazineImage
+      if (submissions.wallMagazineCaption?.trim()) {
+        activeSubmissions.wallMagazineCaption = submissions.wallMagazineCaption.trim()
+      }
+    }
+    if (hasPhotography) {
+      activeSubmissions.photographyImage = submissions.photographyImage
+      activeSubmissions.photographyDevice = submissions.photographyDevice || 'Mobile Camera'
+      if (submissions.photographyCaption?.trim()) {
+        activeSubmissions.photographyCaption = submissions.photographyCaption.trim()
+      }
+    }
+    if (hasSciFiStory) {
+      if (submissions.scifiStoryTitle?.trim()) activeSubmissions.scifiStoryTitle = submissions.scifiStoryTitle.trim()
+      if (submissions.scifiStoryText?.trim()) activeSubmissions.scifiStoryText = submissions.scifiStoryText.trim()
+      if (submissions.scifiStoryImage) activeSubmissions.scifiStoryImage = submissions.scifiStoryImage
+    }
+    if (hasProjectDisplay) {
+      if (submissions.projectTitle?.trim()) activeSubmissions.projectTitle = submissions.projectTitle.trim()
+      if (submissions.projectDescription?.trim()) activeSubmissions.projectDescription = submissions.projectDescription.trim()
+      if (submissions.projectImage) activeSubmissions.projectImage = submissions.projectImage
+    }
+
+    const submittedLabels: string[] = []
+    if (hasWallMagazine) submittedLabels.push('Wall Magazine Image')
+    if (hasPhotography) submittedLabels.push(`Photography (${submissions.photographyDevice || 'Mobile'})`)
+    if (hasSciFiStory) submittedLabels.push('Sci-Fi Story')
+    if (hasProjectDisplay) submittedLabels.push(`Project Display: ${submissions.projectTitle || 'Submitted'}`)
 
     try {
-      // Step 1: Real-time backend TrxID anti-fraud & duplicate check
-      const preCheck = await apiVerifyPaymentTrx({
-        mfsMethod,
-        mfsPhone: effectivePhone,
-        mfsTrxId: effectiveTrxId
-      })
-      if (!preCheck.valid) {
-        sounds.playClick()
-        const msg = preCheck.error || 'Transaction ID verification failed.'
-        setPaymentError(msg)
-        setTrxPreCheck({ status: 'error', message: msg })
-        toast.error(msg)
-        return
-      }
-
-      const formattedTeammates =
-        isNyisSelected && hasTeamSegment
-          ? teammateList
-              .map((m) => m.trim())
-              .filter(Boolean)
-              .join(', ')
-          : undefined
-
-      // Step 2: Persist verified registration to central backend
       const res = await apiRegisterStudent({
         name: formData.name.trim(),
         email: formData.email.trim(),
-        phone: effectivePhone,
+        phone: phoneValidation.normalized,
         institution: formData.institution.trim() || 'Independent Scholar',
         program: formData.program,
         category: isNyisSelected ? formData.participantCategory : undefined,
@@ -311,22 +244,19 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         segments: isNyisSelected ? selectedSegments : undefined,
         teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
         teamMembers: formattedTeammates,
-        notes: formData.notes,
-        voucherCode: voucherApplied ? voucherApplied.code : undefined,
-        mfsMethod,
-        mfsPhone: effectivePhone,
-        mfsTrxId: effectiveTrxId,
-        paymentProofImage
+        submissions: Object.keys(activeSubmissions).length > 0 ? activeSubmissions : undefined,
+        notes: formData.notes.trim() || undefined
       })
 
       setServerTrackingId(res.trackingId)
-      setPaymentAuditHash(res.paymentAuditHash || '')
+      setAuditHash(res.paymentAuditHash || '')
+
       const builtReceipt: RegistrationReceiptData = {
         trackingId: res.trackingId,
         auditHash: res.paymentAuditHash || '',
         name: formData.name.trim(),
         email: formData.email.trim(),
-        phone: effectivePhone,
+        phone: phoneValidation.normalized,
         institution: formData.institution.trim() || 'Independent Scholar',
         studentClass: isNyisSelected ? formData.studentClass.trim() : undefined,
         category: isNyisSelected ? formData.participantCategory : undefined,
@@ -334,14 +264,11 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         segments: isNyisSelected ? selectedSegments : undefined,
         teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
         teamMembers: formattedTeammates,
-        mfsMethod,
-        mfsPhone: effectivePhone,
-        mfsTrxId: effectiveTrxId,
-        payableAmount,
-        voucherCode: voucherApplied ? voucherApplied.code : undefined,
+        submittedEntries: submittedLabels.length > 0 ? submittedLabels : undefined,
         submittedAt: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })
       }
       setReceiptData(builtReceipt)
+
       sounds.playSuccess()
       confetti({
         particleCount: 60,
@@ -351,25 +278,22 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       })
 
       setStep('success')
-      // Automatically download official registration receipt for participant records
       try {
         downloadRegistrationReceipt(builtReceipt)
       } catch {
-        // Fallback: user can click "Download Receipt" button on the confirmation screen
+        // User can click Download Receipt on the confirmation screen
       }
-      toast.success('Registration logged & official receipt downloaded automatically!')
+      toast.success('Registration confirmed & official receipt downloaded!')
     } catch (err: any) {
       sounds.playClick()
-      const msg = err?.message || 'Registration could not be verified. Please check your bKash/Nagad TrxID and try again.'
-      setPaymentError(msg)
-      toast.error(msg)
+      toast.error(err?.message || 'Registration could not be completed. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
   }
 
   const handleCopyTrackingId = () => {
-    const idToCopy = serverTrackingId || `UYFSR-APP-2026-${Date.now().toString().slice(-6)}`
+    const idToCopy = serverTrackingId || `UYFSR-APP-2027-${Date.now().toString().slice(-6)}`
     navigator.clipboard?.writeText(idToCopy)
     sounds.playClick()
     toast.success(`Copied Tracking Reference: ${idToCopy}`)
@@ -386,794 +310,610 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
               className="px-3 py-1.5 bg-[#ecece9] hover:bg-[#e0e0dc] text-[#111111] text-[13px] font-medium transition-colors cursor-pointer flex items-center gap-2"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to home</span>
+              <span>Return to Website</span>
             </button>
-
-            <div className="flex items-center gap-2">
-              <span className="font-serif text-xl font-bold tracking-tight text-[#111111]">
-                UYFSR
-              </span>
-              <span className="hidden sm:inline text-[13px] text-[#2b2b28]">
-                NYIS 2027 Official Registration
-              </span>
-            </div>
           </div>
 
-          <div className="text-[13px] text-[#2b2b28] font-medium">
-            5–6 Feb 2027
+          <div className="flex items-center gap-3">
+            <img src="/logo.png" alt="UYFSR Logo" className="w-7 h-7 object-contain" />
+            <div className="text-left leading-none hidden sm:block">
+              <div className="font-serif font-bold text-[15px] text-[#111111]">UYFSR</div>
+              <div className="text-[11px] text-[#064e43] uppercase font-medium">Official Enrolment</div>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Main Page Body */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-10 flex-1 w-full text-left">
-        {step !== 'success' ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            {/* Left Column: Contextual Info based on Step */}
-            <div className="lg:col-span-5 space-y-6">
-              {step === 'details' ? (
-                <>
-                  <div>
-                    <span className="text-[13px] text-[#064e43] uppercase font-semibold">
-                      Official Enrolment · NYIS 2027
-                    </span>
-                    <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#111111] mt-1 leading-tight">
-                      Register for NYIS 2026
-                    </h1>
-                    <p className="text-[15px] text-[#2b2b28] mt-3 leading-relaxed">
-                      Join nationwide innovators, young researchers, and creative minds at National Youth Innovation Summit 2027 — hosted on 5–6 February 2027 at Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka.
-                    </p>
-                  </div>
+      {/* Main Content Container */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-7 sm:py-12">
+        {step === 'details' ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            {/* Left Column: Event Info */}
+            <div className="lg:col-span-5 text-left space-y-6">
+              <div>
+                <span className="text-[13px] text-[#064e43] uppercase font-semibold">
+                  Official Enrolment · NYIS 2027
+                </span>
+                <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#111111] mt-1 leading-tight">
+                  Register for National Youth Innovation Summit 2027
+                </h1>
+                <p className="text-[14.5px] text-[#2b2b28] mt-3 leading-relaxed">
+                  5–6 February 2027 · Isfendiar Zahed Hasan Auditorium, Bishwo Shahitto Kendro, Dhaka. Join nationwide innovators across 7 Solo Olympiads &amp; Competitions and 3 Team Segments.
+                </p>
+              </div>
 
-                  <div className="p-6 bg-white border border-[#ecece9] space-y-4">
-                    <h2 className="font-serif text-lg font-medium text-[#111111]">
-                      What your registration includes
-                    </h2>
-                    <ul className="space-y-2.5 text-[14px] text-[#2b2b28]">
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Eligibility across 10 official Solo &amp; Team segments (Olympiads, Art, Speech, Sci-Fi, Project Display, Wall Magazine &amp; Photography)</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Official NYIS Participant Credential Pass, summit kit, and verified certificate</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Evaluation by university researchers, scientists, and national jury panels</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0c7866] mt-0.5 shrink-0" />
-                        <span>Access to project exhibitions, innovation showcases, and Bishwo Shahitto Kendro sessions</span>
-                      </li>
-                    </ul>
-                  </div>
+              <div className="p-5 bg-white border border-[#ecece9] space-y-3 text-[13.5px]">
+                <div className="font-semibold text-[#111111]">What your registration includes</div>
+                <ul className="space-y-2 text-[#2b2b28]">
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
+                    <span>Eligibility across Solo Olympiads, Creative Contests &amp; Team Exhibitions</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
+                    <span>Instant downloadable Official NYIS 2027 Registration Receipt &amp; Tracking ID</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
+                    <span>Direct evaluation by UYFSR Academic Jury &amp; university researchers</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#0c7866] shrink-0 mt-0.5" />
+                    <span>Official UYFSR Participant Credential Pass &amp; verified certificate</span>
+                  </li>
+                </ul>
+              </div>
 
-                  <div className="p-5 bg-[#ecece9] text-[13px] text-[#2b2b28] space-y-1.5">
-                    <div className="font-medium text-[#111111] flex items-center gap-1.5">
-                      <Ticket className="w-4 h-4 text-[#0c7866]" />
-                      <span>Executive Referral Voucher Guide</span>
-                    </div>
-                    <p className="leading-relaxed">
-                      If an appointed UYFSR council member has invited you, enter their voucher code to claim an automatic 20% executive referral discount on your NYIS registration fee.
-                    </p>
-                  </div>
-                </>
-              ) : (
-                /* Step 2: Payment Context (Summary & Official MFS Credentials) */
-                <>
-                  <div>
-                    <span className="text-[13px] text-[#064e43] uppercase font-semibold">
-                      Payment Gateway
-                    </span>
-                    <h1 className="font-serif text-3xl font-bold text-[#111111] mt-1 leading-tight">
-                      Enrolment Checkout
-                    </h1>
-                    <p className="text-[14px] text-[#2b2b28] mt-2 leading-relaxed">
-                      Please send the nominal registration fee via Bangladesh Mobile Financial Services (bKash or Nagad) to finalize your seat.
-                    </p>
-                  </div>
-
-                  {/* Candidate Summary */}
-                  <div className="p-5 bg-white border border-[#ecece9] space-y-3">
-                    <div className="text-[12px] uppercase font-bold tracking-wider text-[#064e43] border-b border-[#ecece9] pb-2">
-                      Applicant Summary
-                    </div>
-                    <div className="space-y-2 text-[13px]">
-                      <div className="flex items-center gap-2 text-[#2b2b28]">
-                        <User className="w-4 h-4 text-[#0c7866] shrink-0" />
-                        <span>Participant: <strong className="text-[#111111]">{formData.name}</strong></span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[#2b2b28]">
-                        <Mail className="w-4 h-4 text-[#0c7866] shrink-0" />
-                        <span>Email: <strong className="text-[#111111]">{formData.email}</strong></span>
-                      </div>
-                      {formData.phone && (
-                        <div className="flex items-center gap-2 text-[#2b2b28]">
-                          <Phone className="w-4 h-4 text-[#0c7866] shrink-0" />
-                          <span>Phone: <strong className="text-[#111111]">{formData.phone}</strong></span>
-                        </div>
-                      )}
-                      <div className="flex items-center gap-2 text-[#2b2b28]">
-                        <Building2 className="w-4 h-4 text-[#0c7866] shrink-0" />
-                        <span>Institution: <span className="text-[#111111]">{formData.institution || 'Independent Candidate'}</span></span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[#2b2b28]">
-                        <BookOpen className="w-4 h-4 text-[#0c7866] shrink-0" />
-                        <span>Track: <strong className="text-[#111111]">{formData.program}</strong></span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Official Personal bKash Payment Guide */}
-                  <div className="p-5 bg-[#ecece9] text-[13px] text-[#2b2b28] space-y-3 border-l-4 border-[#0c7866]">
-                    <div className="font-semibold text-[#111111] flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-[#0c7866]" />
-                        <span>Official Payment Instructions</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCopyNumber}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[#0c7866] hover:bg-[#095f51] text-white font-medium transition-colors cursor-pointer"
-                        title="Copy Number"
-                      >
-                        {copiedNumber ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedNumber ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </div>
-
-                    <div className="space-y-2 leading-relaxed">
-                      <div>
-                        <strong>1. bKash Personal Number:</strong>{' '}
-                        <code className="bg-white px-2 py-0.5 font-bold text-[#111111] ">01969510239</code>
-                      </div>
-                      <div className="text-[12px] text-[#064e43] font-medium">
-                        (Send Money — Personal Account, Not Merchant)
-                      </div>
-                      <div><strong>2. Amount:</strong> ৳350.00 BDT</div>
-                      <div><strong>3. Reference:</strong> Enter your name or phone number</div>
-                      <div><strong>4. Verification:</strong> Send money, then enter your sender number and <strong>TrxID (Required)</strong> on the right to confirm.</div>
-                    </div>
-                  </div>
-                </>
-              )}
+              <div className="p-5 bg-[#ecece9] text-[13px] text-[#2b2b28] space-y-2 border-l-4 border-[#0c7866]">
+                <div className="font-semibold text-[#111111] flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#0c7866]" />
+                  <span>Direct Segment Submissions</span>
+                </div>
+                <p className="leading-relaxed">
+                  Applicants for <strong>Wall Magazine</strong>, <strong>Photography</strong>, <strong>Sci-Fi Story Writing</strong>, and <strong>Project Display</strong> can upload their entries directly inside this form for high-resolution jury inspection.
+                </p>
+              </div>
             </div>
 
-            {/* Right Column: Step 1 (Details) or Step 2 (Payment Form) */}
+            {/* Right Column: Registration Form */}
             <div className="lg:col-span-7 bg-white p-5 sm:p-10 border border-[#ecece9]">
-              {step === 'details' && (
+              <h2 className="font-serif text-2xl font-medium text-[#111111] mb-2">
+                Participant Information
+              </h2>
+              <p className="text-[14px] text-[#2b2b28] mb-6">
+                Please provide accurate contact details for official check-in credentials.
+              </p>
+
+              <form onSubmit={handleSubmitRegistration} className="space-y-5 text-left">
                 <div>
-                  <h2 className="font-serif text-2xl font-medium text-[#111111] mb-2">
-                    Participant Information
-                  </h2>
-                  <p className="text-[14px] text-[#2b2b28] mb-6">
-                    Please provide accurate contact details for official check-in credentials.
-                  </p>
-
-                  <form onSubmit={handleDetailsSubmit} className="space-y-5 text-left">
-                    <div>
-                      <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
-                        Full participant name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Abdullah Al Mamun"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
-                          Email address *
-                        </label>
-                        <input
-                          type="email"
-                          required
-                          placeholder="student@school.edu"
-                          value={formData.email}
-                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between items-center mb-1.5">
-                          <label className="text-[14px] font-medium text-[#111111]">
-                            Contact phone number
-                          </label>
-                          <span className="text-[12px] text-[#2b2b28]/70">
-                            {formData.phone ? `${formData.phone.length}/11` : '11 digits'}
-                          </span>
-                        </div>
-                        <input
-                          type="tel"
-                          maxLength={11}
-                          placeholder="01XXXXXXXXX"
-                          value={formData.phone}
-                          onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, '').slice(0, 11) })}
-                          className={`w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border text-[#111111] outline-none ${
-                            formData.phone.length === 11 && isValidBdPhone(formData.phone).valid
-                              ? 'border-[#0c7866] bg-[#0c7866]/5'
-                              : formData.phone.length > 0 && formData.phone.length < 11
-                              ? 'border-amber-500'
-                              : 'border-[#ecece9] focus:border-[#111111]'
-                          }`}
-                        />
-                        {formData.phone.length > 0 && formData.phone.length < 11 && (
-                          <p className="text-[11px] text-amber-600 mt-1">
-                            Missing {11 - formData.phone.length} digit(s). Must be 11 digits.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
-                          School or College
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Adamjee Cantonment College"
-                          value={formData.institution}
-                          onChange={(e) => setFormData({ ...formData, institution: e.target.value })}
-                          className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
-                          Program cohort selection
-                        </label>
-                        <select
-                          value={formData.program}
-                          onChange={(e) => setFormData({ ...formData, program: e.target.value })}
-                          className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none cursor-pointer"
-                        >
-                          <option value="National Youth Innovation Summit 2027">National Youth Innovation Summit 2027 (5–6 Feb 2027)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* NYIS 2027 Category & Official Competition Segments Selector */}
-                    {isNyisSelected && (
-                      <div className="p-4 bg-[#f7f7f5] border border-[#dcdcd8] space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5e0] pb-2.5">
-                          <div>
-                            <div className="text-[12px] font-bold uppercase tracking-wider text-[#0c7866]">
-                              NYIS 2027 · Bishwo Shahitto Kendro, Dhaka
-                            </div>
-                            <div className="text-[12.5px] text-[#2b2b28]">
-                              5–6 February 2027 · Select your category and competition segment(s)
-                            </div>
-                          </div>
-                          <span className="text-[11.5px] font-semibold bg-[#0c7866]/10 text-[#064e43] px-2.5 py-1">
-                            {selectedSegments.length} Selected
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[13px] font-medium text-[#111111] mb-1.5">
-                              Participant Category *
-                            </label>
-                            <select
-                              value={formData.participantCategory}
-                              onChange={(e) =>
-                                setFormData({
-                                  ...formData,
-                                  participantCategory: e.target.value,
-                                  studentClass: ''
-                                })
-                              }
-                              className="w-full px-3 py-2 text-[13.5px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer"
-                            >
-                              <option value="Secondary Category (Classes 6–10)">Secondary Category (Classes 6–10)</option>
-                              <option value="Higher Secondary Category (Classes 11–University)">Higher Secondary Category (Classes 11–University)</option>
-                              <option value="Open Category">Open Category</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-[13px] font-medium text-[#111111] mb-1.5">
-                              Specific Class / Level <span className="text-red-600 font-bold">*</span>
-                            </label>
-                            <select
-                              required
-                              value={formData.studentClass}
-                              onChange={(e) => setFormData({ ...formData, studentClass: e.target.value })}
-                              className={`w-full px-3 py-2 text-[13.5px] bg-white border text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer ${
-                                formData.studentClass ? 'border-[#0c7866]' : 'border-[#dcdcd8]'
-                              }`}
-                            >
-                              <option value="">— Select your exact class —</option>
-                              {formData.participantCategory.startsWith('Secondary') && (
-                                <>
-                                  <option value="Class 6">Class 6</option>
-                                  <option value="Class 7">Class 7</option>
-                                  <option value="Class 8">Class 8</option>
-                                  <option value="Class 9">Class 9</option>
-                                  <option value="Class 10 (SSC)">Class 10 (SSC)</option>
-                                </>
-                              )}
-                              {formData.participantCategory.startsWith('Higher Secondary') && (
-                                <>
-                                  <option value="Class 11 (HSC 1st Year)">Class 11 (HSC 1st Year)</option>
-                                  <option value="Class 12 (HSC 2nd Year)">Class 12 (HSC 2nd Year)</option>
-                                  <option value="University / Undergraduate">University / Undergraduate</option>
-                                </>
-                              )}
-                              {formData.participantCategory.startsWith('Open') && (
-                                <>
-                                  <option value="Class 6">Class 6</option>
-                                  <option value="Class 7">Class 7</option>
-                                  <option value="Class 8">Class 8</option>
-                                  <option value="Class 9">Class 9</option>
-                                  <option value="Class 10 (SSC)">Class 10 (SSC)</option>
-                                  <option value="Class 11 (HSC 1st Year)">Class 11 (HSC 1st Year)</option>
-                                  <option value="Class 12 (HSC 2nd Year)">Class 12 (HSC 2nd Year)</option>
-                                  <option value="University / Undergraduate">University / Undergraduate</option>
-                                  <option value="Independent / Graduate (Open)">Independent / Graduate (Open)</option>
-                                </>
-                              )}
-                            </select>
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[13px] font-medium text-[#111111] mb-2">
-                            Official Competition Segments * (Choose one or more)
-                          </label>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {NYIS_2027_EVENT.segments.map((seg) => {
-                              const checked = selectedSegments.includes(seg.title)
-                              return (
-                                <button
-                                  key={seg.id}
-                                  type="button"
-                                  onClick={() => toggleSegment(seg.title)}
-                                  className={`p-2.5 text-left border transition-colors cursor-pointer flex items-start justify-between gap-2 ${
-                                    checked
-                                      ? 'border-[#0c7866] bg-[#0c7866]/10 text-[#111111]'
-                                      : 'border-[#dcdcd8] bg-white text-[#2b2b28] hover:border-[#111111]'
-                                  }`}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="text-[12.5px] font-semibold leading-snug">
-                                      {seg.num}. {seg.title}
-                                    </div>
-                                    <div className="text-[11px] text-[#2b2b28]/70 mt-0.5">
-                                      {seg.type} · {seg.eligibility}
-                                    </div>
-                                  </div>
-                                  <span
-                                    className={`w-4 h-4 shrink-0 mt-0.5 border flex items-center justify-center text-[10px] font-bold ${
-                                      checked ? 'bg-[#0c7866] border-[#0c7866] text-white' : 'border-[#b8b8b0] bg-white'
-                                    }`}
-                                  >
-                                    {checked ? '✓' : ''}
-                                  </span>
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
-
-                        {hasTeamSegment && (
-                          <div className="space-y-3 pt-3 border-t border-[#e5e5e0]">
-                            <div className="flex items-center justify-between gap-2">
-                              <div>
-                                <div className="text-[12.5px] font-bold text-[#111111]">
-                                  Team Roster (Mandatory for Team Segments) *
-                                </div>
-                                <div className="text-[11px] text-[#2b2b28]/80">
-                                  Enter your Team Name and the full name of every teammate. Add more rows if your team has multiple members.
-                                </div>
-                              </div>
-                              {teammateList.length < 6 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    sounds.playClick()
-                                    setTeammateList((prev) => [...prev, ''])
-                                  }}
-                                  className="px-2.5 py-1.5 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
-                                >
-                                  <Plus className="w-3.5 h-3.5" />
-                                  <span>Add Teammate</span>
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              <div>
-                                <label className="block text-[12px] font-semibold text-[#111111] mb-1">
-                                  Team Name *
-                                </label>
-                                <input
-                                  type="text"
-                                  required
-                                  placeholder="e.g. Quantum Pioneers"
-                                  value={formData.teamName}
-                                  onChange={(e) => setFormData({ ...formData, teamName: e.target.value })}
-                                  className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
-                                />
-                              </div>
-
-                              <div>
-                                <label className="block text-[12px] font-semibold text-[#111111] mb-1">
-                                  Member 1 (Team Leader)
-                                </label>
-                                <input
-                                  type="text"
-                                  readOnly
-                                  value={formData.name.trim() || 'Filled from Participant Name above'}
-                                  className="w-full px-3 py-2 text-[13px] bg-[#ecece9]/70 border border-[#dcdcd8] text-[#2b2b28] outline-none cursor-not-allowed"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="space-y-2">
-                              {teammateList.map((memberName, idx) => (
-                                <div key={idx} className="flex items-center gap-2">
-                                  <div className="flex-1">
-                                    <label className="block text-[11.5px] font-semibold text-[#111111] mb-1">
-                                      Teammate #{idx + 2} Full Name *
-                                    </label>
-                                    <input
-                                      type="text"
-                                      required
-                                      placeholder={`Enter full name of Teammate #${idx + 2}`}
-                                      value={memberName}
-                                      onChange={(e) => {
-                                        const next = [...teammateList]
-                                        next[idx] = e.target.value
-                                        setTeammateList(next)
-                                      }}
-                                      className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
-                                    />
-                                  </div>
-                                  {teammateList.length > 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        sounds.playClick()
-                                        setTeammateList((prev) => prev.filter((_, i) => i !== idx))
-                                      }}
-                                      title="Remove teammate"
-                                      className="mt-5 p-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer transition-colors"
-                                    >
-                                      <X className="w-4 h-4" />
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Voucher Input */}
-                    <div className="p-4 bg-[#f7f7f5] border border-[#ecece9] space-y-2">
-                      <label className="block text-[13px] font-medium text-[#111111]">
-                        Executive Invitation / Referral Voucher (Optional)
-                      </label>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="text"
-                          placeholder="e.g. UYFSR-REF-TR-4912"
-                          value={formData.voucherCode}
-                          onChange={(e) => setFormData({ ...formData, voucherCode: e.target.value })}
-                          className="flex-1 px-3 py-2 text-[13px] bg-white border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none uppercase"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleApplyVoucher}
-                          className="w-full sm:w-auto px-4 py-2 bg-[#111111] text-white hover:bg-[#333333] text-[13px] font-medium transition-colors cursor-pointer"
-                        >
-                          Verify Voucher
-                        </button>
-                      </div>
-
-                      {voucherApplied && (
-                        <div className="text-[13px] text-[#064e43] font-medium flex items-center gap-1.5 pt-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Verified: {voucherApplied.referrer} ({voucherApplied.discount})</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-2">
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="w-full py-3.5 bg-[#0c7866] hover:bg-[#095f51] text-white text-[14px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
-                      >
-                        <span>
-                          {isSubmitting
-                            ? 'Registering with Council...'
-                            : voucherApplied
-                            ? `Proceed to Discounted Fee (৳${payableAmount} BDT · ${segmentCount} segment${segmentCount > 1 ? 's' : ''} · 20% OFF)`
-                            : `Proceed to Registration Fee (৳${payableAmount} BDT · ${segmentCount} segment${segmentCount > 1 ? 's' : ''})`}
-                        </span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </form>
+                  <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
+                    Full participant name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Abdullah Al Mamun"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
+                  />
                 </div>
-              )}
 
-              {step === 'payment' && (
-                <div className="space-y-6">
-                  <div className="border-b border-[#ecece9] pb-4">
-                    <span className="text-[13px] text-[#064e43] uppercase font-semibold">
-                      STEP 2 OF 2 · PAYMENT
-                    </span>
-                    <h2 className="font-serif text-2xl font-medium text-[#111111] mt-1">
-                      Registration Fee
-                    </h2>
-                    <div className="text-[13px] text-[#2b2b28] mt-0.5">
-                      Participant: <strong className="text-[#111111]">{formData.name}</strong> · {formData.program}
-                    </div>
-                  </div>
-
-                  <div className="p-4 bg-[#f7f7f5] border border-[#ecece9] flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-                    <div>
-                      <div className="text-[12px] text-[#2b2b28] uppercase font-medium">
-                        Total Payable ({segmentCount} segment{segmentCount > 1 ? 's' : ''} × ৳350)
-                      </div>
-                      <div className="flex items-baseline gap-2 mt-0.5">
-                        <span className="text-3xl font-serif font-bold text-[#0c7866]">
-                          ৳{payableAmount}.00 BDT
-                        </span>
-                        {voucherApplied && (
-                          <span className="text-[14px] text-gray-500 line-through">৳{baseFee}.00</span>
-                        )}
-                      </div>
-                      {voucherApplied && (
-                        <div className="text-[12px] text-[#064e43] font-medium mt-1">
-                          ✓ 20% Executive Voucher Discount Applied (-৳{discountAmount}.00 BDT)
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-left sm:text-right text-[13px] text-[#2b2b28]">
-                      <div>Beneficiary: UYFSR Council</div>
-                      <div className="flex items-center sm:justify-end gap-1.5 mt-0.5">
-                        <span className="text-[13px] font-bold text-[#064e43]">01969510239</span>
-                        <button
-                          type="button"
-                          onClick={handleCopyNumber}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] bg-[#0c7866] hover:bg-[#095f51] text-white font-medium transition-colors cursor-pointer"
-                          title="Copy Number"
-                        >
-                          {copiedNumber ? <Check className="w-2.5 h-2.5" /> : <Copy className="w-2.5 h-2.5" />}
-                          <span>{copiedNumber ? 'Copied' : 'Copy'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Provider Selector: bKash & Nagad - Personal Send Money */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[14px] font-medium text-[#111111] mb-2">
-                      Select payment channel (Send Money)
+                    <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
+                      Email address *
                     </label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setMfsMethod('bkash')}
-                        className={`p-3.5 border text-left cursor-pointer transition-colors flex items-center justify-between ${
-                          mfsMethod === 'bkash'
-                            ? 'border-[#D12053] bg-[#D12053]/5'
-                            : 'border-[#ecece9] bg-white hover:border-[#D12053]/50'
-                        }`}
-                      >
-                        <div>
-                          <div className="font-bold text-[#D12053] text-[15px]">bKash Personal</div>
-                          <div className="text-[12px] text-[#2b2b28] ">01969510239</div>
-                          <div className="text-[11px] text-[#0c7866] font-medium">Send Money (Personal)</div>
-                        </div>
-                        <span className={`w-3.5 h-3.5 rounded-full border ${mfsMethod === 'bkash' ? 'border-[#D12053] bg-[#D12053]' : 'border-gray-300'}`} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setMfsMethod('nagad')}
-                        className={`p-3.5 border text-left cursor-pointer transition-colors flex items-center justify-between ${
-                          mfsMethod === 'nagad'
-                            ? 'border-[#F7941D] bg-[#F7941D]/5'
-                            : 'border-[#ecece9] bg-white hover:border-[#F7941D]/50'
-                        }`}
-                      >
-                        <div>
-                          <div className="font-bold text-[#F7941D] text-[15px]">Nagad Personal</div>
-                          <div className="text-[12px] text-[#2b2b28] ">01969510239</div>
-                          <div className="text-[11px] text-[#0c7866] font-medium">Send Money (Personal)</div>
-                        </div>
-                        <span className={`w-3.5 h-3.5 rounded-full border ${mfsMethod === 'nagad' ? 'border-[#F7941D] bg-[#F7941D]' : 'border-gray-300'}`} />
-                      </button>
-                    </div>
+                    <input
+                      type="email"
+                      required
+                      placeholder="student@school.edu"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
+                    />
                   </div>
 
                   <div>
                     <div className="flex justify-between items-center mb-1.5">
                       <label className="text-[14px] font-medium text-[#111111]">
-                        Your sender {mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} account number *
+                        Contact phone number *
                       </label>
                       <span className="text-[12px] text-[#2b2b28]/70">
-                        {mfsPhone ? `${mfsPhone.length}/11` : '11 digits'}
+                        {formData.phone ? `${formData.phone.length}/11` : '11 digits'}
                       </span>
                     </div>
-                    <div className="relative">
-                      <input
-                        type="tel"
-                        required
-                        maxLength={11}
-                        placeholder="01XXXXXXXXX"
-                        value={mfsPhone}
-                        onChange={(e) => setMfsPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                        className={`w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border text-[#111111] outline-none ${
-                          mfsPhone.length === 11 && isValidBdPhone(mfsPhone).valid
-                            ? 'border-[#0c7866] bg-[#0c7866]/5'
-                            : mfsPhone.length > 0 && mfsPhone.length < 11
-                            ? 'border-amber-500'
-                            : 'border-[#ecece9] focus:border-[#111111]'
-                        }`}
-                      />
-                    </div>
-                    {mfsPhone.length > 0 && mfsPhone.length < 11 && (
-                      <p className="text-[12px] text-amber-600 mt-1 flex items-center gap-1">
-                        <span>⚠ Incomplete: {11 - mfsPhone.length} digit(s) missing. Bangladeshi numbers require exactly 11 digits.</span>
-                      </p>
-                    )}
-                    {mfsPhone.length === 11 && !isValidBdPhone(mfsPhone).valid && (
-                      <p className="text-[12px] text-red-600 mt-1 flex items-center gap-1">
-                        <span>⚠ {isValidBdPhone(mfsPhone).error}</span>
-                      </p>
-                    )}
-                    {mfsPhone.length === 11 && isValidBdPhone(mfsPhone).valid && (
-                      <p className="text-[12px] text-[#064e43] mt-1 flex items-center gap-1 font-medium">
-                        <span>✓ Valid 11-digit mobile number</span>
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5 gap-2">
-                      <label className="text-[14px] font-medium text-[#111111] flex items-center gap-1.5">
-                        <span>{mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} Transaction ID (TrxID)</span>
-                        <span className="text-red-600 font-bold">* (Strict)</span>
-                      </label>
-                      <span className="text-[11.5px] font-mono text-[#2b2b28]/70">
-                        {mfsMethod === 'bkash' ? `${mfsTrxId.length}/10 chars` : `${mfsTrxId.length}/8-12 chars`}
-                      </span>
-                    </div>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        required
-                        maxLength={mfsMethod === 'bkash' ? 10 : 12}
-                        placeholder={mfsMethod === 'bkash' ? 'e.g. BL72KX91PA (Exact 10-char bKash TrxID)' : 'e.g. 72KX91PA (8-12 char Nagad TrxID)'}
-                        value={mfsTrxId}
-                        onChange={(e) => {
-                          setMfsTrxId(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())
-                          setTrxPreCheck({ status: 'idle' })
-                          setPaymentError(null)
-                        }}
-                        className={`flex-1 px-3.5 py-2.5 text-[14px] font-mono bg-[#f7f7f5] border text-[#111111] outline-none uppercase ${
-                          trxPreCheck.status === 'valid' || (mfsTrxId && isValidTrxId(mfsTrxId, mfsMethod).valid)
-                            ? 'border-[#0c7866] bg-[#0c7866]/5'
-                            : trxPreCheck.status === 'error' || (mfsTrxId && !isValidTrxId(mfsTrxId, mfsMethod).valid)
-                            ? 'border-red-500 bg-red-50/30'
-                            : 'border-[#ecece9] focus:border-[#111111]'
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleVerifyTrxLive}
-                        disabled={trxPreCheck.status === 'checking' || !mfsTrxId}
-                        className="px-4 py-2.5 bg-[#111111] hover:bg-[#0c7866] text-white text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
-                      >
-                        {trxPreCheck.status === 'checking' ? 'Checking...' : 'Check TrxID'}
-                      </button>
-                    </div>
-                    {mfsTrxId && !isValidTrxId(mfsTrxId, mfsMethod).valid && (
-                      <p className="text-[12px] text-red-600 mt-1.5 font-medium">
-                        ⚠ {isValidTrxId(mfsTrxId, mfsMethod).error}
-                      </p>
-                    )}
-                    {trxPreCheck.status === 'valid' && (
-                      <p className="text-[12px] text-[#064e43] mt-1.5 flex items-center gap-1 font-semibold">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{trxPreCheck.message}</span>
-                      </p>
-                    )}
-                    {trxPreCheck.status === 'error' && (
-                      <p className="text-[12px] text-red-600 mt-1.5 font-semibold">
-                        ✕ {trxPreCheck.message}
-                      </p>
-                    )}
-                    {paymentError && trxPreCheck.status !== 'error' && (
-                      <div className="mt-2.5 p-3 bg-red-50 border border-red-300 text-red-800 text-[12.5px] font-medium flex items-start gap-2">
-                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                        <span>{paymentError}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Mandatory Payment Screenshot Proof Upload */}
-                  <div>
-                    <label className="text-[14px] font-medium text-[#111111] flex items-center gap-1.5 mb-1.5">
-                      <span>{mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} Payment Screenshot Proof</span>
-                      <span className="text-red-600 font-bold">* (Mandatory)</span>
-                    </label>
-                    <div className={`p-3.5 border ${paymentProofImage ? 'border-[#0c7866] bg-[#0c7866]/5' : 'border-dashed border-[#c8c8c2] bg-[#f7f7f5]'} flex items-center justify-between gap-3`}>
-                      <div className="flex items-center gap-3 min-w-0">
-                        {paymentProofImage ? (
-                          <img
-                            src={paymentProofImage}
-                            alt="Payment proof"
-                            className="w-12 h-12 object-cover border border-[#dcdcd8] shrink-0"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 bg-white border border-[#dcdcd8] flex items-center justify-center shrink-0 text-[#2b2b28]/50">
-                            <ImageIcon className="w-5 h-5" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-medium text-[#111111] truncate">
-                            {paymentProofImage ? '✓ Screenshot attached for verification' : 'Upload Send Money / SMS Screenshot'}
-                          </div>
-                          <div className="text-[11.5px] text-[#2b2b28]/70">
-                            Council verifies this screenshot against incoming SMS on 01969510239
-                          </div>
-                        </div>
-                      </div>
-                      <label className="px-3.5 py-2 bg-white hover:bg-[#111111] hover:text-white border border-[#111111] text-[#111111] text-[12px] font-medium cursor-pointer transition-colors shrink-0 inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{paymentProofImage ? 'Change' : 'Upload'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleProofUpload}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="p-3 bg-[#ecece9] text-[12px] text-[#2b2b28] leading-relaxed border-l-2 border-[#0c7866]">
-                    <strong>Honest Verification Notice:</strong> Because <strong>01969510239</strong> is a Personal bKash/Nagad wallet, “Check TrxID” only verifies format &amp; prevents duplicate reuse. Your seat is officially confirmed once our Executive Council cross-checks your uploaded screenshot and incoming SMS.
-                  </div>
-
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setStep('details')}
-                      className="py-3 px-5 bg-[#ecece9] text-[#2b2b28] hover:text-[#111111] text-[13px] font-medium cursor-pointer transition-colors"
-                    >
-                      Back
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={handleFinalSubmission}
-                      className={`flex-1 py-3 text-white font-medium text-[14px] transition-colors cursor-pointer disabled:opacity-60 ${
-                        mfsMethod === 'bkash' ? 'bg-[#D12053] hover:bg-[#b51844]' : 'bg-[#F7941D] hover:bg-[#d97c11]'
+                    <input
+                      type="tel"
+                      required
+                      maxLength={11}
+                      placeholder="01XXXXXXXXX"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, '').slice(0, 11) })}
+                      className={`w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border text-[#111111] outline-none ${
+                        formData.phone.length === 11 && isValidBdPhone(formData.phone).valid
+                          ? 'border-[#0c7866] bg-[#0c7866]/5'
+                          : formData.phone.length > 0 && formData.phone.length < 11
+                          ? 'border-amber-500'
+                          : 'border-[#ecece9] focus:border-[#111111]'
                       }`}
-                    >
-                      {isSubmitting ? 'Logging Transaction...' : `Confirm ৳${payableAmount} via ${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'}`}
-                    </button>
+                    />
+                    {formData.phone.length > 0 && formData.phone.length < 11 && (
+                      <p className="text-[11px] text-amber-600 mt-1">
+                        Missing {11 - formData.phone.length} digit(s). Must be 11 digits.
+                      </p>
+                    )}
                   </div>
                 </div>
-              )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
+                      School or College *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Adamjee Cantonment College"
+                      value={formData.institution}
+                      onChange={(e) => setFormData({ ...formData, institution: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
+                      Program cohort selection
+                    </label>
+                    <select
+                      value={formData.program}
+                      onChange={(e) => setFormData({ ...formData, program: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none cursor-pointer"
+                    >
+                      <option value="National Youth Innovation Summit 2027">
+                        National Youth Innovation Summit 2027 (5–6 Feb 2027)
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* NYIS 2027 Category, Specific Class, Segments & Team Roster */}
+                {isNyisSelected && (
+                  <div className="p-4 sm:p-5 bg-[#f7f7f5] border border-[#dcdcd8] space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5e0] pb-2.5">
+                      <div className="text-[12px] font-bold uppercase tracking-wider text-[#064e43]">
+                        NYIS 2027 Category &amp; Competition Segments
+                      </div>
+                      <span className="text-[11px] font-medium text-[#2b2b28]">
+                        5–6 Feb 2027 · Bishwo Shahitto Kendro, Dhaka
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[13px] font-semibold text-[#111111] mb-1.5">
+                          Participant Category *
+                        </label>
+                        <select
+                          value={formData.participantCategory}
+                          onChange={(e) => setFormData({ ...formData, participantCategory: e.target.value })}
+                          className="w-full px-3 py-2.5 text-[13.5px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer"
+                        >
+                          <option value="Secondary Category (Classes 6–10)">
+                            Secondary Category (Classes 6–10)
+                          </option>
+                          <option value="Higher Secondary Category (Classes 11–University)">
+                            Higher Secondary Category (Classes 11–University)
+                          </option>
+                          <option value="Open Category">
+                            Open Category (Art, Speech, Sci-Fi, Photography)
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] font-semibold text-[#111111] mb-1.5">
+                          Specific Class / Academic Level *
+                        </label>
+                        <select
+                          required
+                          value={formData.studentClass}
+                          onChange={(e) => setFormData({ ...formData, studentClass: e.target.value })}
+                          className="w-full px-3 py-2.5 text-[13.5px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer"
+                        >
+                          <option value="">-- Select your exact class --</option>
+                          <option value="Class 6">Class 6</option>
+                          <option value="Class 7">Class 7</option>
+                          <option value="Class 8">Class 8</option>
+                          <option value="Class 9">Class 9</option>
+                          <option value="Class 10 / SSC Candidate">Class 10 / SSC Candidate</option>
+                          <option value="Class 11 / HSC 1st Year">Class 11 / HSC 1st Year</option>
+                          <option value="Class 12 / HSC 2nd Year">Class 12 / HSC 2nd Year</option>
+                          <option value="O-Level">O-Level</option>
+                          <option value="A-Level">A-Level</option>
+                          <option value="University (1st Year)">University (1st Year)</option>
+                          <option value="University (2nd Year)">University (2nd Year)</option>
+                          <option value="University (3rd Year)">University (3rd Year)</option>
+                          <option value="University (4th Year / Final Year)">University (4th Year / Final Year)</option>
+                          <option value="Postgraduate / Independent">Postgraduate / Independent</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Solo & Team Segments Selection */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-[13px] font-semibold text-[#111111]">
+                          Select Competition Segments * ({selectedSegments.length} selected)
+                        </label>
+                        <span className="text-[11px] text-[#064e43] font-medium">Select 1 or more</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {NYIS_2027_EVENT.segments.map((seg) => {
+                          const checked = selectedSegments.includes(seg.title)
+                          return (
+                            <label
+                              key={seg.id}
+                              className={`flex items-start gap-2.5 p-2.5 border text-[12.5px] cursor-pointer transition-colors ${
+                                checked
+                                  ? 'bg-[#0c7866]/10 border-[#0c7866] text-[#111111]'
+                                  : 'bg-white border-[#e5e5e0] text-[#2b2b28] hover:border-[#111111]'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleSegment(seg.title)}
+                                className="mt-0.5 accent-[#0c7866] cursor-pointer"
+                              />
+                              <span className="leading-snug">
+                                <span className="font-semibold block text-[#111111]">
+                                  {seg.num}. {seg.title}
+                                </span>
+                                <span className="text-[11px] text-[#2b2b28]/75">
+                                  {seg.type} · {seg.eligibility}
+                                </span>
+                              </span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Dynamic Multi-Teammate Roster (Mandatory for Team Segments) */}
+                    {hasTeamSegment && (
+                      <div className="space-y-3 pt-3 border-t border-[#e5e5e0]">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[12.5px] font-bold text-[#111111]">
+                              Team Roster (Mandatory for Team Segments) *
+                            </div>
+                            <div className="text-[11px] text-[#2b2b28]/80">
+                              Enter your Team Name and the full name of every teammate. Add more rows if your team has multiple members.
+                            </div>
+                          </div>
+                          {teammateList.length < 6 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sounds.playClick()
+                                setTeammateList((prev) => [...prev, ''])
+                              }}
+                              className="px-2.5 py-1.5 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add Teammate</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[12px] font-semibold text-[#111111] mb-1">
+                              Team Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Quantum Pioneers"
+                              value={formData.teamName}
+                              onChange={(e) => setFormData({ ...formData, teamName: e.target.value })}
+                              className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[12px] font-semibold text-[#111111] mb-1">
+                              Member 1 (Team Leader)
+                            </label>
+                            <input
+                              type="text"
+                              readOnly
+                              value={formData.name.trim() || 'Filled from Participant Name above'}
+                              className="w-full px-3 py-2 text-[13px] bg-[#ecece9]/70 border border-[#dcdcd8] text-[#2b2b28] outline-none cursor-not-allowed"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          {teammateList.map((memberName, idx) => (
+                            <div key={idx} className="flex items-center gap-2">
+                              <div className="flex-1">
+                                <label className="block text-[11.5px] font-semibold text-[#111111] mb-1">
+                                  Teammate #{idx + 2} Full Name *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder={`Enter full name of Teammate #${idx + 2}`}
+                                  value={memberName}
+                                  onChange={(e) => {
+                                    const next = [...teammateList]
+                                    next[idx] = e.target.value
+                                    setTeammateList(next)
+                                  }}
+                                  className="w-full px-3 py-2 text-[13px] bg-white border border-[#dcdcd8] text-[#111111] focus:border-[#0c7866] outline-none"
+                                />
+                              </div>
+                              {teammateList.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sounds.playClick()
+                                    setTeammateList((prev) => prev.filter((_, i) => i !== idx))
+                                  }}
+                                  title="Remove teammate"
+                                  className="mt-5 p-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer transition-colors"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Segment-Specific Submissions */}
+                    {(hasWallMagazine || hasPhotography || hasSciFiStory || hasProjectDisplay) && (
+                      <div className="space-y-4 pt-3 border-t border-[#e5e5e0]">
+                        <div className="text-[12.5px] font-bold uppercase tracking-wider text-[#064e43]">
+                          Required Segment Submissions
+                        </div>
+
+                        {/* 1. Wall Magazine Upload */}
+                        {hasWallMagazine && (
+                          <div className="p-4 bg-white border border-[#dcdcd8] space-y-3">
+                            <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                              <Newspaper className="w-4 h-4 text-[#0c7866]" />
+                              <span>Wall Magazine Submission *</span>
+                            </div>
+                            <p className="text-[12px] text-[#2b2b28]">
+                              Upload a clear, high-resolution photograph or digital layout of your Wall Magazine so judges can zoom in and read all articles.
+                            </p>
+                            <label className="flex items-center gap-3 p-3 border border-dashed border-[#0c7866] bg-[#f7f7f5] hover:bg-[#ecece9]/70 cursor-pointer transition-colors">
+                              {submissions.wallMagazineImage ? (
+                                <img
+                                  src={submissions.wallMagazineImage}
+                                  alt="Wall Magazine preview"
+                                  className="w-16 h-16 object-cover border border-[#dcdcd8] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 bg-white border border-[#dcdcd8] flex items-center justify-center text-[#0c7866] shrink-0">
+                                  <Upload className="w-5 h-5" />
+                                </div>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <div className="text-[13px] font-semibold text-[#111111]">
+                                  {submissions.wallMagazineImage
+                                    ? 'Wall Magazine Uploaded ✓ (Click to replace)'
+                                    : 'Click to Upload Wall Magazine Image (JPG / PNG / WebP)'}
+                                </div>
+                                <div className="text-[11px] text-[#2b2b28]/75">
+                                  High-resolution zoomable format preserved for Executive Portal evaluation
+                                </div>
+                              </div>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleImageUpload(e, 'wallMagazineImage', 'Wall Magazine')}
+                                className="hidden"
+                              />
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Wall Magazine Title / Theme (Optional)"
+                              value={submissions.wallMagazineCaption || ''}
+                              onChange={(e) => setSubmissions((prev) => ({ ...prev, wallMagazineCaption: e.target.value }))}
+                              className="w-full px-3 py-2 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none"
+                            />
+                          </div>
+                        )}
+
+                        {/* 2. Photography Upload */}
+                        {hasPhotography && (
+                          <div className="p-4 bg-white border border-[#dcdcd8] space-y-3">
+                            <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                              <Camera className="w-4 h-4 text-[#0c7866]" />
+                              <span>Photography Submission (DSLR &amp; Mobile) *</span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-[12px] font-semibold text-[#111111] mb-1">
+                                  Capture Category *
+                                </label>
+                                <select
+                                  value={submissions.photographyDevice || 'Mobile Camera'}
+                                  onChange={(e) => setSubmissions((prev) => ({ ...prev, photographyDevice: e.target.value }))}
+                                  className="w-full px-3 py-2 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none cursor-pointer"
+                                >
+                                  <option value="Mobile Camera">Mobile Photography</option>
+                                  <option value="DSLR Camera">DSLR / Mirrorless Photography</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[12px] font-semibold text-[#111111] mb-1">
+                                  Photo Title / Caption (Optional)
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Dawn Over Dhaka"
+                                  value={submissions.photographyCaption || ''}
+                                  onChange={(e) => setSubmissions((prev) => ({ ...prev, photographyCaption: e.target.value }))}
+                                  className="w-full px-3 py-2 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none"
+                                />
+                              </div>
+                            </div>
+                            <label className="flex items-center gap-3 p-3 border border-dashed border-[#0c7866] bg-[#f7f7f5] hover:bg-[#ecece9]/70 cursor-pointer transition-colors">
+                              {submissions.photographyImage ? (
+                                <img
+                                  src={submissions.photographyImage}
+                                  alt="Photography preview"
+                                  className="w-16 h-16 object-cover border border-[#dcdcd8] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 bg-white border border-[#dcdcd8] flex items-center justify-center text-[#0c7866] shrink-0">
+                                  <ImageIcon className="w-5 h-5" />
+                                </div>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <div className="text-[13px] font-semibold text-[#111111]">
+                                  {submissions.photographyImage
+                                    ? 'Photography Entry Uploaded ✓ (Click to replace)'
+                                    : 'Click to Upload Photograph (JPG / PNG / WebP)'}
+                                </div>
+                                <div className="text-[11px] text-[#2b2b28]/75">
+                                  Original clarity preserved for zoomable jury review
+                                </div>
+                              </div>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleImageUpload(e, 'photographyImage', 'Photography Entry')}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        )}
+
+                        {/* 3. Sci-Fi Story Writing Submission */}
+                        {hasSciFiStory && (
+                          <div className="p-4 bg-white border border-[#dcdcd8] space-y-3">
+                            <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                              <FileText className="w-4 h-4 text-[#0c7866]" />
+                              <span>Sci-Fi Story Writing Submission *</span>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder="Story Title (e.g. The Last Signal from Europa)"
+                              value={submissions.scifiStoryTitle || ''}
+                              onChange={(e) => setSubmissions((prev) => ({ ...prev, scifiStoryTitle: e.target.value }))}
+                              className="w-full px-3 py-2 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none"
+                            />
+                            <textarea
+                              rows={5}
+                              placeholder="Write or paste your complete Science-Fiction story here (or upload a clear photo of your handwritten/printed manuscript below)..."
+                              value={submissions.scifiStoryText || ''}
+                              onChange={(e) => setSubmissions((prev) => ({ ...prev, scifiStoryText: e.target.value }))}
+                              className="w-full p-3 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none leading-relaxed"
+                            />
+                            <label className="flex items-center gap-3 p-2.5 border border-dashed border-[#dcdcd8] bg-[#f7f7f5] hover:border-[#0c7866] cursor-pointer transition-colors">
+                              {submissions.scifiStoryImage ? (
+                                <img
+                                  src={submissions.scifiStoryImage}
+                                  alt="Story manuscript preview"
+                                  className="w-12 h-12 object-cover border border-[#dcdcd8] shrink-0"
+                                />
+                              ) : (
+                                <Upload className="w-4 h-4 text-[#0c7866] shrink-0" />
+                              )}
+                              <span className="text-[12px] text-[#2b2b28]">
+                                {submissions.scifiStoryImage
+                                  ? 'Story Manuscript Image Attached ✓ (Click to replace)'
+                                  : 'Optional: Upload Manuscript / Handwritten Story Image'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleImageUpload(e, 'scifiStoryImage', 'Sci-Fi Story Image')}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        )}
+
+                        {/* 4. Project Display Submission */}
+                        {hasProjectDisplay && (
+                          <div className="p-4 bg-white border border-[#dcdcd8] space-y-3">
+                            <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                              <Cpu className="w-4 h-4 text-[#0c7866]" />
+                              <span>Project Display Submission *</span>
+                            </div>
+                            <input
+                              type="text"
+                              required
+                              placeholder="Project Title * (e.g. Solar-Powered Smart Irrigation Rover)"
+                              value={submissions.projectTitle || ''}
+                              onChange={(e) => setSubmissions((prev) => ({ ...prev, projectTitle: e.target.value }))}
+                              className="w-full px-3 py-2 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none"
+                            />
+                            <textarea
+                              rows={4}
+                              required
+                              placeholder="Project Abstract, Problem Statement & Working Mechanism *"
+                              value={submissions.projectDescription || ''}
+                              onChange={(e) => setSubmissions((prev) => ({ ...prev, projectDescription: e.target.value }))}
+                              className="w-full p-3 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none leading-relaxed"
+                            />
+                            <label className="flex items-center gap-3 p-3 border border-dashed border-[#0c7866] bg-[#f7f7f5] hover:bg-[#ecece9]/70 cursor-pointer transition-colors">
+                              {submissions.projectImage ? (
+                                <img
+                                  src={submissions.projectImage}
+                                  alt="Project prototype preview"
+                                  className="w-16 h-16 object-cover border border-[#dcdcd8] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-11 h-11 bg-white border border-[#dcdcd8] flex items-center justify-center text-[#0c7866] shrink-0">
+                                  <Upload className="w-4 h-4" />
+                                </div>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <div className="text-[12.5px] font-semibold text-[#111111]">
+                                  {submissions.projectImage
+                                    ? 'Project Diagram / Prototype Photo Uploaded ✓ (Click to replace)'
+                                    : 'Upload Project Diagram / Prototype Photo (Optional)'}
+                                </div>
+                                <div className="text-[11px] text-[#2b2b28]/75">
+                                  Viewable with zoom by judges inside the Executive Portal
+                                </div>
+                              </div>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleImageUpload(e, 'projectImage', 'Project Photo')}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-3.5 bg-[#0c7866] hover:bg-[#095f51] text-white text-[14px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    <span>
+                      {isSubmitting ? 'Submitting Registration...' : 'Proceed to Registration'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         ) : (
@@ -1185,27 +925,27 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
 
             <div className="space-y-2">
               <span className="text-[12px] uppercase font-bold tracking-wider text-[#064e43] bg-[#0c7866]/10 px-3 py-1 inline-block">
-                UYFSR REGISTRY CONFIRMATION · {isNyisSelected ? '2027' : '2026'}
+                UYFSR REGISTRY CONFIRMATION · 2027
               </span>
               <h2 className="font-serif text-3xl font-bold text-[#111111]">
-                Application &amp; Payment Logged
+                Registration Confirmed
               </h2>
-              {paymentAuditHash && (
+              {auditHash && (
                 <div className="text-[12px] font-mono text-[#064e43] bg-[#f7f7f5] border border-[#dcdcd8] px-3 py-1.5 inline-block mt-1">
-                  Audit Hash: <strong>{paymentAuditHash}</strong> · Pending Executive bKash SMS Verification
+                  Registry Hash: <strong>{auditHash}</strong>
                 </div>
               )}
               <p className="text-[15px] text-[#2b2b28] max-w-lg mx-auto leading-relaxed">
-                Thank you, <strong className="text-[#111111]">{formData.name}</strong>. Your enrolment submission for <strong className="text-[#111111]">{formData.program}</strong> has been logged in the UYFSR central registry.
+                Thank you, <strong className="text-[#111111]">{formData.name}</strong>. Your registration for <strong className="text-[#111111]">{formData.program}</strong> has been logged in the UYFSR central registry and your official receipt has been downloaded.
               </p>
             </div>
 
-            {/* Application Reference ID Badge with One-Click Copy */}
+            {/* Application Reference ID Badge + Download Receipt */}
             <div className="p-4 bg-[#f7f7f5] border border-[#ecece9] flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="text-left">
                 <div className="text-[11px] text-[#2b2b28] uppercase tracking-wider">Official Tracking Reference ID</div>
                 <div className="text-lg font-bold text-[#064e43] tracking-wide">
-                  {serverTrackingId || `UYFSR-APP-2026-${Date.now().toString().slice(-6)}`}
+                  {serverTrackingId || `UYFSR-APP-2027-${Date.now().toString().slice(-6)}`}
                 </div>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
@@ -1234,161 +974,59 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
               </div>
             </div>
 
-            {/* Critical High-Priority Spam / Junk Folder Advisory */}
+            {/* Spam / Junk Folder Advisory */}
             <div className="bg-[#fffbeb] border-2 border-[#f59e0b] p-5 sm:p-6 text-left space-y-3 shadow-sm">
               <div className="flex items-center gap-2.5 text-[#92400e] font-bold text-[15px]">
                 <AlertTriangle className="w-5 h-5 text-[#d97706] shrink-0" />
-                <span>IMPORTANT ACTION REQUIRED: Check Your Spam / Junk Folder</span>
+                <span>IMPORTANT: Check Your Spam / Junk Folder</span>
               </div>
               <p className="text-[14px] text-[#78350f] leading-relaxed">
-                We have dispatched your official confirmation to <strong className="text-[#111111]">{formData.email || 'your registered email'}</strong> from <strong className="text-[#064e43]">uyfsr.org@gmail.com</strong>. Depending on your email provider's automated spam filter, this initial notice may occasionally land in your <strong>Spam</strong>, <strong>Junk</strong>, or <strong>Promotions</strong> folder.
+                We have dispatched your official confirmation to <strong className="text-[#111111]">{formData.email}</strong> from <strong className="text-[#064e43]">uyfsr.org@gmail.com</strong>. If you do not see it in your Primary Inbox, please check your <strong>Spam / Junk</strong> folder and mark it as Not Spam.
               </p>
-              <div className="bg-white/95 p-3.5 border border-[#fde68a] text-[13px] text-[#78350f] space-y-2">
-                <div className="font-semibold text-[#92400e]">Please complete these 2 steps immediately to avoid missing critical updates:</div>
-                <ol className="list-decimal list-inside space-y-1.5 pl-1 text-[13px] leading-relaxed">
-                  <li>Open your <strong>Spam / Junk folder</strong>, find the email from <strong>UYFSR (uyfsr.org@gmail.com)</strong>, and click <strong>"Report Not Spam"</strong> or <strong>"Move to Inbox"</strong>.</li>
-                  <li>Save <strong className="text-[#064e43]">uyfsr.org@gmail.com</strong> to your contacts so Stage 2 verification notices, orientation schedules, and admit cards arrive directly in your Primary Inbox.</li>
-                </ol>
-              </div>
             </div>
 
-            {/* Application Pipeline Status Tracker (Direct User Requirement) */}
-            <div className="bg-[#f7f7f5] p-5 sm:p-6 text-left space-y-4 border border-[#ecece9]">
+            {/* Processing Stage */}
+            <div className="bg-[#f7f7f5] p-5 sm:p-6 text-left space-y-3 border border-[#ecece9]">
               <div className="text-[13px] font-bold text-[#111111] uppercase tracking-wider flex items-center justify-between">
-                <span>Current Application Processing Stage:</span>
+                <span>Application Processing Stage</span>
                 <span className="text-[12px] font-normal text-[#064e43] flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5" />
                   Live Council Queue
                 </span>
               </div>
-
-              <div className="space-y-4 pt-1">
-                {/* Step 1: Completed */}
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#0c7866] text-white flex items-center justify-center text-[12px] font-bold shrink-0 mt-0.5">
-                    ✓
-                  </div>
-                  <div>
-                    <div className="text-[14px] font-medium text-[#111111]">
-                      Stage 1: Enrolment Form & Payment Received
-                    </div>
-                    <div className="text-[13px] text-[#0c7866] font-medium">
-                      Status: Completed ({mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} MFS Verified · ৳{voucherApplied ? '280.00' : '350.00'} BDT)
-                    </div>
-                  </div>
+              <div className="text-[13.5px] text-[#2b2b28] space-y-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#0c7866] shrink-0" />
+                  <span><strong>Stage 1 Complete:</strong> Participant details &amp; segment submissions logged.</span>
                 </div>
-
-                {/* Step 2: In Progress */}
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#111111] text-white flex items-center justify-center text-[12px] font-bold shrink-0 mt-0.5 animate-pulse">
-                    ⟳
-                  </div>
-                  <div>
-                    <div className="text-[14px] font-medium text-[#111111]">
-                      Stage 2: Central Secretariat Document & Identity Verification
-                    </div>
-                    <div className="text-[13px] text-[#0c7866] font-medium">
-                      Status: In Progress (Reviewing institutional affiliation)
-                    </div>
-                  </div>
-                </div>
-
-                {/* Step 3: Upcoming */}
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#ecece9] text-[#2b2b28] flex items-center justify-center text-[12px] font-medium shrink-0 mt-0.5">
-                    3
-                  </div>
-                  <div>
-                    <div className="text-[14px] font-medium text-[#2b2b28]">
-                      Stage 3: Supplementary Intake Form & Candidate Orientation
-                    </div>
-                    <div className="text-[13px] text-[#2b2b28]/70">
-                      Status: Scheduled upon Stage 2 verification
-                    </div>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#2b2b28]/60 shrink-0" />
+                  <span><strong>Stage 2 Upcoming:</strong> Academic Secretariat review &amp; event check-in schedule dispatch.</span>
                 </div>
               </div>
             </div>
 
-            {/* Official Notification Message from Secretariat (Requested by user) */}
-            <div className="bg-[#f0f9f6] p-5 text-left border-l-4 border-[#0c7866] space-y-2">
-              <div className="text-[14px] font-bold text-[#064e43] flex items-center gap-1.5">
-                <span>Official Notice from UYFSR Secretariat</span>
-              </div>
-              <p className="text-[14px] text-[#2b2b28] leading-relaxed">
-                Upon completing document and payment verification, an official confirmation and status update will be sent directly to your registered email from <strong>uyfsr.org@gmail.com</strong>.
-              </p>
-              <p className="text-[13px] text-[#2b2b28]/90 leading-relaxed pt-1">
-                <strong>Next Step Requirement:</strong> If required for cohort allocation, a Supplementary Intake Form link will be included in the dispatch from <strong>uyfsr.org@gmail.com</strong>.
-              </p>
-            </div>
-
-            {/* Tracking Summary Dossier */}
-            <div className="p-4 bg-[#f7f7f5] text-left text-[13px] space-y-2 border border-[#ecece9]">
-              <div className="flex justify-between text-[#2b2b28]">
-                <span>Candidate Name:</span>
-                <strong className="text-[#111111]">{formData.name}</strong>
-              </div>
-              <div className="flex justify-between text-[#2b2b28]">
-                <span>Registered Email:</span>
-                <span className="text-[#111111]">{formData.email}</span>
-              </div>
-              <div className="flex justify-between text-[#2b2b28]">
-                <span>Contact Phone:</span>
-                <span className="text-[#111111] ">{mfsPhone || formData.phone || 'Recorded'}</span>
-              </div>
-              <div className="flex justify-between text-[#2b2b28]">
-                <span>Institution:</span>
-                <span className="text-[#111111]">{formData.institution || 'Independent Scholar'}</span>
-              </div>
-              <div className="flex justify-between text-[#2b2b28]">
-                <span>Program:</span>
-                <span className="text-[#111111] font-medium">{formData.program}</span>
-              </div>
-              <div className="flex justify-between text-[#2b2b28]">
-                <span>Payment Method:</span>
-                <span className="text-[#0c7866] font-medium">
-                  {voucherApplied ? `${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} MFS (৳280.00 BDT · 20% Voucher Applied)` : `${mfsMethod === 'bkash' ? 'bKash' : 'Nagad'} MFS (৳350.00 BDT)`}
-                </span>
-              </div>
-              {!voucherApplied && mfsTrxId && (
-                <div className="flex justify-between text-[#2b2b28]">
-                  <span>Transaction ID (TrxID):</span>
-                  <span className="text-[#0c7866] font-bold">{mfsTrxId.toUpperCase()}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-[#2b2b28]">
-                <span>Official Support Desk:</span>
-                <span className="text-[#064e43] font-medium">uyfsr.org@gmail.com</span>
-              </div>
-            </div>
-
-            <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-6 py-3 bg-white border border-[#ecece9] hover:border-[#111111] text-[#111111] text-[14px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto justify-center px-5 py-2.5 bg-white border border-[#ecece9] hover:border-[#111111] text-[#111111] text-[13.5px] font-medium transition-colors cursor-pointer inline-flex items-center gap-2"
               >
-                <Printer className="w-4 h-4 text-[#0c7866]" />
-                <span>Print / Save Registration Slip</span>
+                <Printer className="w-4 h-4" />
+                <span>Print Confirmation</span>
               </button>
-
               <button
                 type="button"
                 onClick={onBackToHome}
-                className="px-7 py-3 bg-[#111111] hover:bg-[#2b2b28] text-white text-[14px] font-medium transition-colors cursor-pointer"
+                className="w-full sm:w-auto justify-center px-6 py-2.5 bg-[#111111] hover:bg-[#0c7866] text-white text-[13.5px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-2"
               >
-                Return to UYFSR Home
+                <span>Return to Main Website</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-[#ecece9] bg-white py-6 text-center text-[13px] text-[#2b2b28]">
-        United Youth Forum of Science and Research (UYFSR) · Founded 30 May 2025
-      </footer>
     </div>
   )
 }

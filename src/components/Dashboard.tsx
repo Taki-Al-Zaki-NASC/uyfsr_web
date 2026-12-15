@@ -296,6 +296,7 @@ interface Applicant {
   segments?: string[]
   teamName?: string
   teamMembers?: string
+  submissions?: import('../lib/api').SegmentSubmissions
   voucherCode?: string
   referredBy?: string
   mailed?: boolean
@@ -782,6 +783,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             segments: app.segments,
             teamName: app.teamName,
             teamMembers: app.teamMembers,
+            submissions: app.submissions,
             voucherCode: app.voucherCode,
             referredBy: app.referredBy,
             mailed: Boolean(app.mailed),

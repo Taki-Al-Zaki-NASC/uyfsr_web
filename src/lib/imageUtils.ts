@@ -44,7 +44,7 @@ export function compressImageFile(
         }
 
         ctx.drawImage(img, 0, 0, width, height)
-        const mime = preserveTransparency || file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+        const mime = preserveTransparency ? 'image/png' : 'image/jpeg'
         const dataUrl = canvas.toDataURL(mime, quality)
         resolve(dataUrl)
       }

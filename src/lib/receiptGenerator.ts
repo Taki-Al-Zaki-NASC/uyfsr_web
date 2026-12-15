@@ -11,11 +11,7 @@ export interface RegistrationReceiptData {
   segments?: string[]
   teamName?: string
   teamMembers?: string
-  mfsMethod: string
-  mfsPhone: string
-  mfsTrxId: string
-  payableAmount: number
-  voucherCode?: string
+  submittedEntries?: string[]
   submittedAt?: string
 }
 
@@ -46,16 +42,24 @@ export function downloadRegistrationReceipt(data: RegistrationReceiptData): void
   const width = 1000
   const segmentsText =
     data.segments && data.segments.length > 0 ? data.segments.join('  •  ') : 'General Track'
+  const entriesText =
+    data.submittedEntries && data.submittedEntries.length > 0
+      ? data.submittedEntries.join('  •  ')
+      : ''
 
-  // Pre-measure wrapped lines so height adapts cleanly for many segments
   const measureCanvas = document.createElement('canvas')
   const mCtx = measureCanvas.getContext('2d')
   if (!mCtx) return
   mCtx.font = '600 20px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
   const segmentLines = wrapText(mCtx, segmentsText, width - 160)
-  const extraSegHeight = Math.max(0, segmentLines.length - 1) * 28
+  const entryLines = entriesText ? wrapText(mCtx, entriesText, width - 160) : []
+  const extraHeight =
+    Math.max(0, segmentLines.length - 1) * 28 +
+    (data.teamName ? 30 : 0) +
+    (data.teamMembers ? 30 : 0) +
+    (entryLines.length > 0 ? 44 + entryLines.length * 26 : 0)
 
-  const height = 1180 + extraSegHeight
+  const height = 1040 + extraHeight
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -113,17 +117,16 @@ export function downloadRegistrationReceipt(data: RegistrationReceiptData): void
   ctx.font = '800 30px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
   ctx.fillText(data.trackingId, 100, 316)
 
-  // Right badge: Payment Status
-  ctx.fillStyle = '#fef3c7'
-  ctx.fillRect(width - 336, 266, 236, 46)
-  ctx.strokeStyle = '#f59e0b'
+  // Right badge: Confirmed Status
+  ctx.fillStyle = '#d1fae5'
+  ctx.fillRect(width - 280, 266, 180, 46)
+  ctx.strokeStyle = '#0c7866'
   ctx.lineWidth = 1
-  ctx.strokeRect(width - 336, 266, 236, 46)
-  ctx.fillStyle = '#92400e'
+  ctx.strokeRect(width - 280, 266, 180, 46)
+  ctx.fillStyle = '#064e43'
   ctx.font = '700 14px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
-  ctx.fillText('PENDING VERIFICATION', width - 306, 294)
+  ctx.fillText('REGISTERED ✓', width - 246, 294)
 
-  // Helper to draw labeled rows
   let y = 382
   const drawSectionTitle = (title: string) => {
     ctx.fillStyle = '#0c7866'
@@ -162,7 +165,7 @@ export function downloadRegistrationReceipt(data: RegistrationReceiptData): void
     data.studentClass || 'Not specified'
   )
 
-  // Section 2: Competition Segments
+  // Section 2: Competition Segments & Team Roster
   y += 6
   drawSectionTitle('2. Registered Competition Segments')
   ctx.fillStyle = '#111111'
@@ -181,29 +184,31 @@ export function downloadRegistrationReceipt(data: RegistrationReceiptData): void
   if (data.teamMembers) {
     ctx.fillStyle = '#374151'
     ctx.font = '500 15px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
-    ctx.fillText(`Teammates: ${data.teamMembers.slice(0, 72)}`, 76, y)
+    ctx.fillText(`Teammates: ${data.teamMembers.slice(0, 74)}`, 76, y)
     y += 24
   }
 
-  // Section 3: Payment Verification Ledger
-  y += 26
-  drawSectionTitle('3. Payment & Transaction Details')
-  drawTwoCol(
-    'Payment Method',
-    data.mfsMethod === 'nagad' ? 'Nagad Personal' : 'bKash Personal',
-    'Transaction ID (TrxID)',
-    data.mfsTrxId
-  )
-  drawTwoCol(
-    'Sender Mobile Number',
-    data.mfsPhone,
-    'Total Registration Fee',
-    `BDT ৳${data.payableAmount}${data.voucherCode ? ` (Voucher: ${data.voucherCode})` : ''}`
-  )
+  if (entryLines.length > 0) {
+    y += 14
+    ctx.fillStyle = '#064e43'
+    ctx.font = '700 13px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+    ctx.fillText('ATTACHED SEGMENT SUBMISSIONS', 76, y)
+    y += 24
+    ctx.fillStyle = '#111111'
+    ctx.font = '500 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+    for (const line of entryLines) {
+      ctx.fillText(line, 76, y)
+      y += 24
+    }
+  }
+
+  // Section 3: Registry Verification Details
+  y += 24
+  drawSectionTitle('3. Registry Confirmation Details')
   drawTwoCol(
     'Submission Timestamp',
     data.submittedAt || new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' }),
-    'Security Audit Hash',
+    'Registry Audit Hash',
     data.auditHash || 'LOGGED'
   )
 
@@ -226,7 +231,6 @@ export function downloadRegistrationReceipt(data: RegistrationReceiptData): void
     footerY + 44
   )
 
-  // Trigger automatic download
   const dataUrl = canvas.toDataURL('image/png')
   const link = document.createElement('a')
   link.href = dataUrl

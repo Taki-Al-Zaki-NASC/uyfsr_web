@@ -14,6 +14,20 @@ export interface ExecutiveProfile {
   bio: string
 }
 
+export interface SegmentSubmissions {
+  wallMagazineImage?: string
+  wallMagazineCaption?: string
+  photographyImage?: string
+  photographyDevice?: string
+  photographyCaption?: string
+  scifiStoryTitle?: string
+  scifiStoryText?: string
+  scifiStoryImage?: string
+  projectTitle?: string
+  projectDescription?: string
+  projectImage?: string
+}
+
 export interface ApplicationRecord {
   id: string
   trackingId: string
@@ -28,6 +42,7 @@ export interface ApplicationRecord {
   segments?: string[]
   teamName?: string
   teamMembers?: string
+  submissions?: SegmentSubmissions
   voucherCode?: string
   referredBy?: string
   mfsMethod?: string
@@ -274,6 +289,7 @@ export async function apiRegisterStudent(payload: {
   segments?: string[]
   teamName?: string
   teamMembers?: string
+  submissions?: SegmentSubmissions
   notes?: string
   voucherCode?: string
   mfsMethod?: string

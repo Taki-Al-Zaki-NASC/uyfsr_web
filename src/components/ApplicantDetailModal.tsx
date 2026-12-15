@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   X,
   Send,
@@ -15,10 +15,17 @@ import {
   CreditCard,
   Ticket,
   Copy,
-  Trash2
+  Trash2,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Camera,
+  Newspaper,
+  Cpu
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { sounds } from '../lib/audio'
+import type { SegmentSubmissions } from '../lib/api'
 
 export interface ApplicantDossier {
   id: string
@@ -44,6 +51,7 @@ export interface ApplicantDossier {
   segments?: string[]
   teamName?: string
   teamMembers?: string
+  submissions?: SegmentSubmissions
   voucherCode?: string
   referredBy?: string
   mailed?: boolean
@@ -74,7 +82,18 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
   onVerifyPayment,
   onDelete
 }) => {
+  const [zoomViewer, setZoomViewer] = useState<{ src: string; title: string; scale: number } | null>(null)
+
   if (!isOpen || !applicant) return null
+
+  const resolveSecureSrc = (raw?: string) => {
+    if (!raw) return ''
+    const authToken = typeof window !== 'undefined' ? localStorage.getItem('uyfsr_auth_token') || '' : ''
+    if (raw.startsWith('/api/') && authToken) {
+      return `${raw}${raw.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}`
+    }
+    return raw
+  }
 
   const handleCopy = (text: string, label: string) => {
     sounds.playClick()
@@ -250,6 +269,191 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Section 2B: Submitted Segment Entries (Zoomable Images & Stories) */}
+          {applicant.submissions && Object.keys(applicant.submissions).length > 0 && (
+            <div>
+              <h3 className="text-[12px] font-bold text-[#0c7866] uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                <ZoomIn className="w-4 h-4" />
+                <span>Submitted Competition Entries (Click Any Image to Zoom)</span>
+              </h3>
+              <div className="bg-[#fafaf8] p-4 border border-[#ecece9] space-y-4">
+                {/* Wall Magazine */}
+                {applicant.submissions.wallMagazineImage && (() => {
+                  const src = resolveSecureSrc(applicant.submissions.wallMagazineImage)
+                  return (
+                    <div className="p-3.5 bg-white border border-[#dcdcd8] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                          <Newspaper className="w-4 h-4 text-[#0c7866]" />
+                          <span>Wall Magazine Submission</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setZoomViewer({ src, title: `Wall Magazine — ${applicant.name}`, scale: 1 })}
+                          className="px-2.5 py-1 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>Zoom &amp; Inspect</span>
+                        </button>
+                      </div>
+                      {applicant.submissions.wallMagazineCaption && (
+                        <div className="text-[12.5px] text-[#2b2b28]">
+                          <strong>Theme / Title:</strong> {applicant.submissions.wallMagazineCaption}
+                        </div>
+                      )}
+                      <img
+                        src={src}
+                        alt="Wall Magazine Submission"
+                        onClick={() => setZoomViewer({ src, title: `Wall Magazine — ${applicant.name}`, scale: 1 })}
+                        className="w-full max-h-64 object-contain bg-[#f7f7f5] border border-[#ecece9] cursor-zoom-in"
+                      />
+                    </div>
+                  )
+                })()}
+
+                {/* Photography */}
+                {applicant.submissions.photographyImage && (() => {
+                  const src = resolveSecureSrc(applicant.submissions.photographyImage)
+                  return (
+                    <div className="p-3.5 bg-white border border-[#dcdcd8] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                          <Camera className="w-4 h-4 text-[#0c7866]" />
+                          <span>
+                            Photography Entry ({applicant.submissions.photographyDevice || 'DSLR / Mobile'})
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setZoomViewer({ src, title: `Photography — ${applicant.name}`, scale: 1 })}
+                          className="px-2.5 py-1 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>Zoom &amp; Inspect</span>
+                        </button>
+                      </div>
+                      {applicant.submissions.photographyCaption && (
+                        <div className="text-[12.5px] text-[#2b2b28]">
+                          <strong>Caption:</strong> {applicant.submissions.photographyCaption}
+                        </div>
+                      )}
+                      <img
+                        src={src}
+                        alt="Photography Entry"
+                        onClick={() => setZoomViewer({ src, title: `Photography — ${applicant.name}`, scale: 1 })}
+                        className="w-full max-h-64 object-contain bg-[#f7f7f5] border border-[#ecece9] cursor-zoom-in"
+                      />
+                    </div>
+                  )
+                })()}
+
+                {/* Sci-Fi Story */}
+                {(applicant.submissions.scifiStoryText || applicant.submissions.scifiStoryImage) && (
+                  <div className="p-3.5 bg-white border border-[#dcdcd8] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                        <FileText className="w-4 h-4 text-[#0c7866]" />
+                        <span>Sci-Fi Story Writing Submission</span>
+                      </div>
+                      {applicant.submissions.scifiStoryImage && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomViewer({
+                              src: resolveSecureSrc(applicant.submissions?.scifiStoryImage),
+                              title: `Sci-Fi Story — ${applicant.name}`,
+                              scale: 1
+                            })
+                          }
+                          className="px-2.5 py-1 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>Zoom Manuscript</span>
+                        </button>
+                      )}
+                    </div>
+                    {applicant.submissions.scifiStoryTitle && (
+                      <div className="text-[13px] font-semibold text-[#111111]">
+                        Title: {applicant.submissions.scifiStoryTitle}
+                      </div>
+                    )}
+                    {applicant.submissions.scifiStoryText && (
+                      <div className="p-3 bg-[#f7f7f5] border border-[#ecece9] text-[13px] text-[#2b2b28] leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto">
+                        {applicant.submissions.scifiStoryText}
+                      </div>
+                    )}
+                    {applicant.submissions.scifiStoryImage && (
+                      <img
+                        src={resolveSecureSrc(applicant.submissions.scifiStoryImage)}
+                        alt="Sci-Fi Story Manuscript"
+                        onClick={() =>
+                          setZoomViewer({
+                            src: resolveSecureSrc(applicant.submissions?.scifiStoryImage),
+                            title: `Sci-Fi Story — ${applicant.name}`,
+                            scale: 1
+                          })
+                        }
+                        className="w-full max-h-64 object-contain bg-[#f7f7f5] border border-[#ecece9] cursor-zoom-in"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {/* Project Display */}
+                {(applicant.submissions.projectTitle || applicant.submissions.projectDescription || applicant.submissions.projectImage) && (
+                  <div className="p-3.5 bg-white border border-[#dcdcd8] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                        <Cpu className="w-4 h-4 text-[#0c7866]" />
+                        <span>Project Display Submission</span>
+                      </div>
+                      {applicant.submissions.projectImage && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomViewer({
+                              src: resolveSecureSrc(applicant.submissions?.projectImage),
+                              title: `Project Display — ${applicant.submissions?.projectTitle || applicant.name}`,
+                              scale: 1
+                            })
+                          }
+                          className="px-2.5 py-1 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>Zoom Photo</span>
+                        </button>
+                      )}
+                    </div>
+                    {applicant.submissions.projectTitle && (
+                      <div className="text-[13.5px] font-bold text-[#111111]">
+                        {applicant.submissions.projectTitle}
+                      </div>
+                    )}
+                    {applicant.submissions.projectDescription && (
+                      <div className="p-3 bg-[#f7f7f5] border border-[#ecece9] text-[13px] text-[#2b2b28] leading-relaxed whitespace-pre-wrap max-h-56 overflow-y-auto">
+                        {applicant.submissions.projectDescription}
+                      </div>
+                    )}
+                    {applicant.submissions.projectImage && (
+                      <img
+                        src={resolveSecureSrc(applicant.submissions.projectImage)}
+                        alt="Project Display Prototype"
+                        onClick={() =>
+                          setZoomViewer({
+                            src: resolveSecureSrc(applicant.submissions?.projectImage),
+                            title: `Project Display — ${applicant.submissions?.projectTitle || applicant.name}`,
+                            scale: 1
+                          })
+                        }
+                        className="w-full max-h-64 object-contain bg-[#f7f7f5] border border-[#ecece9] cursor-zoom-in"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Section 3: Financial & Voucher Reconciliation */}
           <div>
@@ -525,6 +729,85 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Fullscreen Interactive Zoom Lightbox for Wall Magazine, Photography & Project Inspection */}
+      {zoomViewer && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/90 flex flex-col"
+          onClick={() => setZoomViewer(null)}
+        >
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#111111] border-b border-white/15 text-white shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[13.5px] font-semibold truncate">{zoomViewer.title}</div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setZoomViewer((prev) => (prev ? { ...prev, scale: Math.max(0.5, Number((prev.scale - 0.25).toFixed(2))) } : null))
+                }
+                className="p-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xs cursor-pointer"
+                title="Zoom Out"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <span className="text-[12px] font-mono min-w-[48px] text-center">
+                {Math.round(zoomViewer.scale * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setZoomViewer((prev) => (prev ? { ...prev, scale: Math.min(4, Number((prev.scale + 0.25).toFixed(2))) } : null))
+                }
+                className="p-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xs cursor-pointer"
+                title="Zoom In"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomViewer((prev) => (prev ? { ...prev, scale: 1 } : null))}
+                className="px-2 py-1.5 bg-white/10 hover:bg-white/20 text-white text-[11.5px] rounded-xs cursor-pointer inline-flex items-center gap-1"
+                title="Reset Zoom"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+              <a
+                href={zoomViewer.src}
+                target="_blank"
+                rel="noreferrer"
+                className="px-2.5 py-1.5 bg-[#0c7866] hover:bg-[#095f51] text-white text-[11.5px] font-semibold rounded-xs"
+              >
+                Open Raw ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => setZoomViewer(null)}
+                className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xs cursor-pointer"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <div
+            className="flex-1 overflow-auto p-6 flex items-start justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={zoomViewer.src}
+              alt={zoomViewer.title}
+              style={{
+                width: `${Math.round(zoomViewer.scale * 100)}%`,
+                maxWidth: zoomViewer.scale <= 1 ? '100%' : 'none'
+              }}
+              className="object-contain transition-all duration-150 select-none"
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

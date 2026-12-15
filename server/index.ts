@@ -65,8 +65,8 @@ app.use(
   })
 )
 
-// 3. Payload size limiting (supports compressed executive portraits & partner logos while preventing DoS)
-app.use(express.json({ limit: '4mb' }))
+// 3. Payload size limiting (supports high-res Wall Magazine, Photography, Project Display & portrait uploads)
+app.use(express.json({ limit: '10mb' }))
 
 // Helper to check if request is from localhost / internal dev proxy
 const isLocalhost = (ip?: string) => {
@@ -1236,6 +1236,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       segments,
       teamName,
       teamMembers,
+      submissions,
       notes,
       voucherCode,
       mfsMethod,
@@ -1266,39 +1267,11 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       })
     }
 
-    // Strict bKash / Nagad Payment & TrxID Validation
-    const mfsCheck = validateMfsPaymentServer(mfsMethod, mfsPhone || sanitizedPhone, mfsTrxId)
-    if (!mfsCheck.valid) {
-      return res.status(400).json({ error: mfsCheck.error })
-    }
-
-    if (!paymentProofImage || typeof paymentProofImage !== 'string' || !isSafeImageSource(paymentProofImage)) {
-      return res.status(400).json({
-        error: 'Payment proof screenshot is required. Please upload your bKash/Nagad Send Money confirmation screenshot.'
-      })
-    }
-
     const cleanProgram = (program || 'National Youth Innovation Summit 2027').trim().slice(0, 150)
 
-    // Duplicate Replay Protection: Check both TrxID reuse and duplicate Email+Program registration
+    // Duplicate Email+Program registration protection
     const existingApps = await db.get('applications')
     const allApps = [...globalApplications, ...existingApps]
-
-    const trxDuplicate =
-      globalUsedTrxIds.has(mfsCheck.trxId) ||
-      allApps.some(
-        (a) =>
-          a.mfsTrxId &&
-          a.mfsTrxId.trim().toUpperCase() === mfsCheck.trxId &&
-          a.status !== 'rejected' &&
-          a.paymentStatus !== 'rejected'
-      )
-
-    if (trxDuplicate) {
-      return res.status(409).json({
-        error: `Duplicate Payment Rejected: Transaction ID "${mfsCheck.trxId}" has already been submitted in the UYFSR registry. Please enter your own unique ${mfsCheck.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID.`
-      })
-    }
 
     const emailProgramDup = allApps.find(
       (a) =>
@@ -1335,8 +1308,42 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       }
     }
 
-    const segmentCount = cleanSegments && cleanSegments.length > 0 ? cleanSegments.length : 1
-    const baseFee = 350 * segmentCount
+    // Validate required segment submissions (Wall Magazine, Photography, Sci-Fi Story, Project Display)
+    const rawSubs = submissions && typeof submissions === 'object' ? submissions : {}
+    if (cleanSegments?.includes('Wall Magazine')) {
+      if (!rawSubs.wallMagazineImage || !isSafeImageSource(rawSubs.wallMagazineImage)) {
+        return res.status(400).json({
+          error: 'Wall Magazine submission image is required when applying for Wall Magazine.'
+        })
+      }
+    }
+    if (cleanSegments?.includes('Photography – DSLR & Mobile')) {
+      if (!rawSubs.photographyImage || !isSafeImageSource(rawSubs.photographyImage)) {
+        return res.status(400).json({
+          error: 'Photography submission image is required when applying for Photography – DSLR & Mobile.'
+        })
+      }
+    }
+    if (cleanSegments?.includes('Sci-Fi Story Writing')) {
+      const hasText = typeof rawSubs.scifiStoryText === 'string' && rawSubs.scifiStoryText.trim().length >= 20
+      const hasImg = typeof rawSubs.scifiStoryImage === 'string' && isSafeImageSource(rawSubs.scifiStoryImage)
+      if (!hasText && !hasImg) {
+        return res.status(400).json({
+          error: 'Please write/paste your Sci-Fi Story (at least 20 characters) or upload your story image.'
+        })
+      }
+    }
+    if (cleanSegments?.includes('Project Display')) {
+      const hasTitle = typeof rawSubs.projectTitle === 'string' && rawSubs.projectTitle.trim().length >= 2
+      const hasDesc = typeof rawSubs.projectDescription === 'string' && rawSubs.projectDescription.trim().length >= 15
+      const hasImg = typeof rawSubs.projectImage === 'string' && isSafeImageSource(rawSubs.projectImage)
+      if (!hasTitle || (!hasDesc && !hasImg)) {
+        return res.status(400).json({
+          error: 'Project Title and Project Abstract/Photo are required when applying for Project Display.'
+        })
+      }
+    }
+
     const yearTag = cleanProgram.includes('2027') ? '2027' : '2026'
     const usedTrackingIds = new Set(allApps.map((a) => (a.trackingId || '').toUpperCase()))
     const usedAppIds = new Set(allApps.map((a) => a.id))
@@ -1348,63 +1355,77 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     do {
       uniqueAppId = `app-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`
     } while (usedAppIds.has(uniqueAppId))
-    let referredBy: string | undefined = undefined
-    let paymentAmount = baseFee
-    let cleanVoucher: string | undefined = undefined
 
-    // Check Executive Referral Voucher (20% Discount per segment — does NOT waive mandatory bKash fee)
-    if (voucherCode && typeof voucherCode === 'string' && voucherCode.trim()) {
-      const upperCode = voucherCode.trim().toUpperCase().slice(0, 50)
-      const vouchers = await db.get('vouchers')
-      const v = vouchers.find((item) => item.code.toUpperCase() === upperCode)
-      if (v && v.usedCount < v.maxUses) {
-        cleanVoucher = upperCode
-        referredBy = `${v.createdBy} (${v.creatorRole})`
-        paymentAmount = Math.round(baseFee * 0.8) // 20% Executive Referral Discount applied (e.g. ৳350 -> ৳280, ৳700 -> ৳560)
-        v.usedCount += 1
-        if (!v.redemptions) v.redemptions = []
-        v.redemptions.push({
-          applicantId: trackingId,
-          name: name.trim().slice(0, 120),
-          email: cleanEmail.slice(0, 120),
-          program: cleanProgram,
-          usedAt: new Date().toISOString()
-        })
-        await db.set('vouchers', vouchers)
+    // Helper: Offload base64 submission image to its own private Vercel Blob file
+    const offloadSubmissionImage = async (field: string, dataUri?: string): Promise<string | undefined> => {
+      if (!dataUri || typeof dataUri !== 'string' || !isSafeImageSource(dataUri)) return undefined
+      const trimmed = dataUri.trim()
+      if (process.env.BLOB_READ_WRITE_TOKEN && trimmed.startsWith('data:image/')) {
+        try {
+          const match = trimmed.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
+          if (match) {
+            const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase()
+            const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+            const imgBuffer = Buffer.from(match[2], 'base64')
+            const blobPath = `submissions/${trackingId}-${field}.${ext}`
+            await blobPut(blobPath, imgBuffer, {
+              access: 'private',
+              addRandomSuffix: false,
+              allowOverwrite: true,
+              contentType: mime
+            })
+            return `/api/applications/${encodeURIComponent(trackingId)}/submission/${field}`
+          }
+        } catch (err) {
+          console.error(`[SUBMISSION BLOB UPLOAD FALLBACK: ${field}]`, err)
+        }
       }
+      return trimmed
     }
 
-    // Tamper-Evident Cryptographic Payment Audit Fingerprint (HMAC-SHA256)
+    const cleanSubmissions: any = {}
+    if (rawSubs.wallMagazineImage) {
+      cleanSubmissions.wallMagazineImage = await offloadSubmissionImage('wall-magazine', rawSubs.wallMagazineImage)
+    }
+    if (rawSubs.wallMagazineCaption) {
+      cleanSubmissions.wallMagazineCaption = String(rawSubs.wallMagazineCaption).trim().slice(0, 300)
+    }
+    if (rawSubs.photographyImage) {
+      cleanSubmissions.photographyImage = await offloadSubmissionImage('photography', rawSubs.photographyImage)
+    }
+    if (rawSubs.photographyDevice) {
+      cleanSubmissions.photographyDevice = String(rawSubs.photographyDevice).trim().slice(0, 80)
+    }
+    if (rawSubs.photographyCaption) {
+      cleanSubmissions.photographyCaption = String(rawSubs.photographyCaption).trim().slice(0, 300)
+    }
+    if (rawSubs.scifiStoryTitle) {
+      cleanSubmissions.scifiStoryTitle = String(rawSubs.scifiStoryTitle).trim().slice(0, 160)
+    }
+    if (rawSubs.scifiStoryText) {
+      cleanSubmissions.scifiStoryText = String(rawSubs.scifiStoryText).trim().slice(0, 15000)
+    }
+    if (rawSubs.scifiStoryImage) {
+      cleanSubmissions.scifiStoryImage = await offloadSubmissionImage('scifi-story', rawSubs.scifiStoryImage)
+    }
+    if (rawSubs.projectTitle) {
+      cleanSubmissions.projectTitle = String(rawSubs.projectTitle).trim().slice(0, 160)
+    }
+    if (rawSubs.projectDescription) {
+      cleanSubmissions.projectDescription = String(rawSubs.projectDescription).trim().slice(0, 4000)
+    }
+    if (rawSubs.projectImage) {
+      cleanSubmissions.projectImage = await offloadSubmissionImage('project-display', rawSubs.projectImage)
+    }
+
+    const hasAnySubmission = Object.keys(cleanSubmissions).length > 0
+
     const paymentAuditHash = crypto
       .createHmac('sha256', SESSION_SECRET)
-      .update(`${trackingId}|${mfsCheck.method}|${mfsCheck.phone}|${mfsCheck.trxId}|${paymentAmount}`)
+      .update(`${trackingId}|${cleanEmail}|${sanitizedPhone}`)
       .digest('hex')
       .slice(0, 16)
       .toUpperCase()
-
-    // Offload payment proof screenshot to its own private Vercel Blob file
-    // so uyfsr_db.json stays lightweight (< 250 KB for 250+ participants) and never hits Vercel's 4.5 MB payload limit
-    let storedProofImage = paymentProofImage.trim()
-    if (process.env.BLOB_READ_WRITE_TOKEN && storedProofImage.startsWith('data:image/')) {
-      try {
-        const match = storedProofImage.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
-        if (match) {
-          const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase()
-          const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
-          const imgBuffer = Buffer.from(match[2], 'base64')
-          const blobPath = `proofs/${trackingId}.${ext}`
-          await blobPut(blobPath, imgBuffer, {
-            access: 'private',
-            addRandomSuffix: false,
-            allowOverwrite: true,
-            contentType: mime
-          })
-          storedProofImage = `/api/applications/${encodeURIComponent(trackingId)}/proof`
-        }
-      } catch (proofErr) {
-        console.error('[PROOF BLOB UPLOAD FALLBACK]', proofErr)
-      }
-    }
 
     const newApp: Application = {
       id: uniqueAppId,
@@ -1419,29 +1440,24 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       studentClass: studentClass ? String(studentClass).trim().slice(0, 80) : undefined,
       segments: cleanSegments,
       teamName: teamName ? String(teamName).trim().slice(0, 120) : undefined,
-      teamMembers: teamMembers ? String(teamMembers).trim().slice(0, 300) : undefined,
+      teamMembers: teamMembers ? String(teamMembers).trim().slice(0, 400) : undefined,
+      submissions: hasAnySubmission ? cleanSubmissions : undefined,
       notes: notes ? String(notes).trim().slice(0, 1000) : undefined,
-      voucherCode: cleanVoucher,
-      referredBy,
-      mfsMethod: mfsCheck.method,
-      mfsPhone: mfsCheck.phone,
-      mfsTrxId: mfsCheck.trxId,
-      paymentAmount,
+      voucherCode: voucherCode ? String(voucherCode).trim().toUpperCase().slice(0, 50) : undefined,
+      mfsMethod: mfsMethod ? String(mfsMethod).trim() : undefined,
+      mfsPhone: mfsPhone ? String(mfsPhone).trim() : undefined,
+      mfsTrxId: mfsTrxId ? String(mfsTrxId).trim() : undefined,
+      paymentAmount: 0,
       paymentAuditHash,
-      paymentProofImage: storedProofImage,
+      paymentProofImage: paymentProofImage ? String(paymentProofImage).trim() : undefined,
       status: 'submitted',
-      paymentStatus: 'pending_verification',
+      paymentStatus: 'waived',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     }
 
     await db.insert('applications', newApp)
     globalApplications.unshift(newApp)
-    globalUsedTrxIds.set(mfsCheck.trxId, {
-      trackingId,
-      email: cleanEmail,
-      createdAt: newApp.createdAt
-    })
 
     // Trigger Automated Email Dispatch to applicant
     await sendRegistrationEmail(newApp).catch((err) => {
@@ -1453,7 +1469,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       trackingId,
       paymentAuditHash,
       application: newApp,
-      message: `Registration logged! ${mfsCheck.method === 'bkash' ? 'bKash' : 'Nagad'} TrxID ${mfsCheck.trxId} recorded for executive ledger verification.`
+      message: `Registration confirmed! Tracking ID ${trackingId} has been logged in the UYFSR registry.`
     })
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to process registration.' })
@@ -1626,6 +1642,68 @@ app.get('/api/applications', async (req: Request, res: Response) => {
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
   )
   return res.json({ applications: sorted })
+})
+
+// Protected Endpoint: Stream offloaded segment submission image (Wall Magazine, Photography, Sci-Fi, Project Display)
+app.get('/api/applications/:id/submission/:field', async (req: Request, res: Response) => {
+  try {
+    const officer = await getAuthOfficer(req)
+    if (!officer) {
+      return res.status(401).json({ error: 'Authentication required to inspect segment submissions.' })
+    }
+    const allowedFields = new Set(['wall-magazine', 'photography', 'scifi-story', 'project-display'])
+    const field = String(req.params.field || '').trim().toLowerCase()
+    if (!allowedFields.has(field)) {
+      return res.status(400).json({ error: 'Invalid submission field.' })
+    }
+
+    const rawId = decodeURIComponent(req.params.id).trim()
+    const rawLower = rawId.toLowerCase()
+    const apps = await db.get('applications')
+    const target = apps.find(
+      (a) =>
+        a.id === rawId ||
+        a.trackingId === rawId ||
+        a.id?.toLowerCase() === rawLower ||
+        a.trackingId?.toLowerCase() === rawLower
+    )
+    const tid = target?.trackingId || rawId
+
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      for (const ext of ['jpg', 'png', 'webp']) {
+        try {
+          const result = await blobGet(`submissions/${tid}-${field}.${ext}`, { access: 'private' })
+          if (result && result.statusCode === 200 && result.stream) {
+            const buf = Buffer.from(await new Response(result.stream).arrayBuffer())
+            res.setHeader('Content-Type', result.blob.contentType || `image/${ext === 'jpg' ? 'jpeg' : ext}`)
+            res.setHeader('Cache-Control', 'private, max-age=3600')
+            return res.send(buf)
+          }
+        } catch {
+          // Try next extension
+        }
+      }
+    }
+
+    const propMap: Record<string, keyof NonNullable<Application['submissions']>> = {
+      'wall-magazine': 'wallMagazineImage',
+      photography: 'photographyImage',
+      'scifi-story': 'scifiStoryImage',
+      'project-display': 'projectImage'
+    }
+    const inlineVal = target?.submissions?.[propMap[field]]
+    if (inlineVal && inlineVal.startsWith('data:image/')) {
+      const m = inlineVal.match(/^data:(image\/[a-z+]+);base64,(.+)$/i)
+      if (m) {
+        res.setHeader('Content-Type', m[1])
+        return res.send(Buffer.from(m[2], 'base64'))
+      }
+    }
+
+    return res.status(404).json({ error: 'Submission file not found.' })
+  } catch {
+    return res.status(500).json({ error: 'Failed to load submission file.' })
+  }
 })
 
 // Protected Endpoint: Stream offloaded payment proof screenshot from private Vercel Blob

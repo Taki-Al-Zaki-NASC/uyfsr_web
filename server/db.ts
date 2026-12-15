@@ -32,6 +32,20 @@ export interface Executive {
   appliedAt?: string
 }
 
+export interface SegmentSubmissions {
+  wallMagazineImage?: string
+  wallMagazineCaption?: string
+  photographyImage?: string
+  photographyDevice?: string
+  photographyCaption?: string
+  scifiStoryTitle?: string
+  scifiStoryText?: string
+  scifiStoryImage?: string
+  projectTitle?: string
+  projectDescription?: string
+  projectImage?: string
+}
+
 export interface Application {
   id: string
   trackingId: string
@@ -46,6 +60,7 @@ export interface Application {
   segments?: string[]
   teamName?: string
   teamMembers?: string
+  submissions?: SegmentSubmissions
   notes?: string
   voucherCode?: string
   referredBy?: string
