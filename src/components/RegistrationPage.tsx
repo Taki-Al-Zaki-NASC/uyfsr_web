@@ -69,7 +69,12 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     scifiStoryImage: '',
     projectTitle: '',
     projectDescription: '',
-    projectImage: ''
+    projectImage: '',
+    researchPaperTitle: '',
+    researchPaperAbstract: '',
+    researchPaperFile: '',
+    researchPaperFileName: '',
+    researchPaperMime: ''
   })
 
   const [serverTrackingId, setServerTrackingId] = useState('')
@@ -164,6 +169,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
   const hasPhotography = selectedSegments.includes('Photography – DSLR & Mobile')
   const hasSciFiStory = selectedSegments.includes('Sci-Fi Story Writing')
   const hasProjectDisplay = selectedSegments.includes('Project Display')
+  const hasScientificResearch = selectedSegments.includes('Scientific Research')
 
   const toggleSegment = (title: string) => {
     sounds.playClick()
@@ -194,6 +200,52 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     } finally {
       e.target.value = ''
     }
+  }
+
+  const handleResearchDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const allowedMimes = new Set([
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ])
+    const lowerName = file.name.toLowerCase()
+    const validExt = lowerName.endsWith('.pdf') || lowerName.endsWith('.doc') || lowerName.endsWith('.docx')
+    if (!allowedMimes.has(file.type) && !validExt) {
+      toast.error('Please upload a valid PDF, DOC, or DOCX research paper file.')
+      e.target.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Research paper file must be under 5 MB. Please compress the PDF and try again.')
+      e.target.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      let dataUrl = String(reader.result || '')
+      // Normalize generic octet-stream MIME if browser didn't detect .docx/.pdf MIME
+      if (dataUrl.startsWith('data:application/octet-stream;base64,')) {
+        const inferredMime = lowerName.endsWith('.pdf')
+          ? 'application/pdf'
+          : lowerName.endsWith('.doc')
+          ? 'application/msword'
+          : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        dataUrl = dataUrl.replace('data:application/octet-stream;base64,', `data:${inferredMime};base64,`)
+      }
+      setSubmissions((prev) => ({
+        ...prev,
+        researchPaperFile: dataUrl,
+        researchPaperFileName: file.name,
+        researchPaperMime: file.type || (lowerName.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+      }))
+      sounds.playSuccess()
+      toast.success(`Research paper "${file.name}" attached!`)
+    }
+    reader.onerror = () => toast.error('Failed to read the document file.')
+    reader.readAsDataURL(file)
+    e.target.value = ''
   }
 
   const handleSubmitRegistration = async (e: React.FormEvent) => {
@@ -280,6 +332,15 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         return
       }
     }
+    if (isNyisSelected && hasScientificResearch) {
+      const hasPaperTitle = (submissions.researchPaperTitle || '').trim().length >= 3
+      const hasPaperFile = Boolean(submissions.researchPaperFile)
+      if (!hasPaperTitle || !hasPaperFile) {
+        sounds.playClick()
+        toast.error('Please enter your Research Paper Title and upload your PDF / Word document (max 5 MB).')
+        return
+      }
+    }
 
     setIsSubmitting(true)
     sounds.playClick()
@@ -316,12 +377,20 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       if (submissions.projectDescription?.trim()) activeSubmissions.projectDescription = submissions.projectDescription.trim()
       if (submissions.projectImage) activeSubmissions.projectImage = submissions.projectImage
     }
+    if (hasScientificResearch) {
+      if (submissions.researchPaperTitle?.trim()) activeSubmissions.researchPaperTitle = submissions.researchPaperTitle.trim()
+      if (submissions.researchPaperAbstract?.trim()) activeSubmissions.researchPaperAbstract = submissions.researchPaperAbstract.trim()
+      if (submissions.researchPaperFile) activeSubmissions.researchPaperFile = submissions.researchPaperFile
+      if (submissions.researchPaperFileName) activeSubmissions.researchPaperFileName = submissions.researchPaperFileName
+      if (submissions.researchPaperMime) activeSubmissions.researchPaperMime = submissions.researchPaperMime
+    }
 
     const submittedLabels: string[] = []
     if (hasWallMagazine) submittedLabels.push('Wall Magazine Image')
     if (hasPhotography) submittedLabels.push(`Photography (${submissions.photographyDevice || 'Mobile'})`)
     if (hasSciFiStory) submittedLabels.push('Sci-Fi Story')
     if (hasProjectDisplay) submittedLabels.push(`Project Display: ${submissions.projectTitle || 'Submitted'}`)
+    if (hasScientificResearch) submittedLabels.push(`Scientific Research: ${submissions.researchPaperFileName || submissions.researchPaperTitle || 'PDF/DOC'}`)
 
     try {
       const res = await apiRegisterStudent({
@@ -838,7 +907,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                     )}
 
                     {/* Segment-Specific Submissions */}
-                    {(hasWallMagazine || hasPhotography || hasSciFiStory || hasProjectDisplay) && (
+                    {(hasWallMagazine || hasPhotography || hasSciFiStory || hasProjectDisplay || hasScientificResearch) && (
                       <div className="space-y-4 pt-3 border-t border-[#e5e5e0]">
                         <div className="text-[12.5px] font-bold uppercase tracking-wider text-[#064e43]">
                           Required Segment Submissions
@@ -1054,6 +1123,55 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                                 type="file"
                                 accept="image/*"
                                 onChange={(e) => handleImageUpload(e, 'projectImage', 'Project Photo')}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        )}
+
+                        {/* 5. Scientific Research Paper Submission (PDF / DOC / DOCX) */}
+                        {hasScientificResearch && (
+                          <div className="p-4 bg-white border border-[#dcdcd8] space-y-3">
+                            <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                              <FileText className="w-4 h-4 text-[#0c7866]" />
+                              <span>Scientific Research Paper Submission (Open Category) *</span>
+                            </div>
+                            <p className="text-[12px] text-[#2b2b28]">
+                              Upload your original research paper or manuscript in <strong>PDF</strong>, <strong>DOC</strong>, or <strong>DOCX</strong> format (max 5 MB). Stored securely in private cloud storage for academic jury evaluation.
+                            </p>
+                            <input
+                              type="text"
+                              required
+                              placeholder="Research Paper Title * (e.g. Microplastic Filtration Using Biochar Composites)"
+                              value={submissions.researchPaperTitle || ''}
+                              onChange={(e) => setSubmissions((prev) => ({ ...prev, researchPaperTitle: e.target.value }))}
+                              className="w-full px-3 py-2 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none"
+                            />
+                            <textarea
+                              rows={3}
+                              placeholder="Short Abstract / Key Findings (Optional)"
+                              value={submissions.researchPaperAbstract || ''}
+                              onChange={(e) => setSubmissions((prev) => ({ ...prev, researchPaperAbstract: e.target.value }))}
+                              className="w-full p-3 text-[13px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none leading-relaxed"
+                            />
+                            <label className="flex items-center gap-3 p-3 border border-dashed border-[#0c7866] bg-[#f7f7f5] hover:bg-[#ecece9]/70 cursor-pointer transition-colors">
+                              <div className="w-11 h-11 bg-white border border-[#dcdcd8] flex items-center justify-center text-[#0c7866] shrink-0">
+                                <Upload className="w-5 h-5" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="text-[13px] font-semibold text-[#111111] truncate">
+                                  {submissions.researchPaperFileName
+                                    ? `Uploaded ✓ ${submissions.researchPaperFileName} (Click to replace)`
+                                    : 'Click to Upload Research Paper (PDF / DOC / DOCX · Max 5 MB)'}
+                                </div>
+                                <div className="text-[11px] text-[#2b2b28]/75">
+                                  Encrypted cloud storage · Direct jury review inside Executive Portal
+                                </div>
+                              </div>
+                              <input
+                                type="file"
+                                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                onChange={handleResearchDocUpload}
                                 className="hidden"
                               />
                             </label>

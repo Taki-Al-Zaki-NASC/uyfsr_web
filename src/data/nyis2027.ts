@@ -127,6 +127,15 @@ export const NYIS_2027_EVENT = {
       eligibility: 'Open Category',
       description:
         'Capture extraordinary perspectives, tell compelling visual stories, and showcase your photographic creativity through DSLR or mobile photography.'
+    },
+    {
+      id: 'scientific-research',
+      num: 11,
+      title: 'Scientific Research',
+      type: 'Solo',
+      eligibility: 'Open Category',
+      description:
+        'Submit an original scientific research paper, empirical study, or analytical manuscript (PDF / Word document) for review by university researchers and academic judges.'
     }
   ] as SummitSegment[],
   contacts: [

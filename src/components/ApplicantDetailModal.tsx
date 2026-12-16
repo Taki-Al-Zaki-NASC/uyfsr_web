@@ -451,6 +451,44 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
                     )}
                   </div>
                 )}
+
+                {/* Scientific Research Paper (PDF / DOC / DOCX) */}
+                {(applicant.submissions.researchPaperTitle || applicant.submissions.researchPaperFile) && (
+                  <div className="p-3.5 bg-white border border-[#dcdcd8] space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                        <FileText className="w-4 h-4 text-[#0c7866]" />
+                        <span>Scientific Research Paper (Open Category)</span>
+                      </div>
+                      {applicant.submissions.researchPaperFile && (
+                        <a
+                          href={resolveSecureSrc(applicant.submissions.researchPaperFile)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Open / Download Paper ↗</span>
+                        </a>
+                      )}
+                    </div>
+                    {applicant.submissions.researchPaperTitle && (
+                      <div className="text-[13.5px] font-bold text-[#111111]">
+                        {applicant.submissions.researchPaperTitle}
+                      </div>
+                    )}
+                    {applicant.submissions.researchPaperFileName && (
+                      <div className="text-[12px] text-[#064e43] font-mono bg-[#f0fdf4] border border-[#0c7866]/30 px-2.5 py-1 inline-block">
+                        File: {applicant.submissions.researchPaperFileName}
+                      </div>
+                    )}
+                    {applicant.submissions.researchPaperAbstract && (
+                      <div className="p-3 bg-[#f7f7f5] border border-[#ecece9] text-[13px] text-[#2b2b28] leading-relaxed whitespace-pre-wrap max-h-56 overflow-y-auto">
+                        {applicant.submissions.researchPaperAbstract}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

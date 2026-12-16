@@ -1524,6 +1524,25 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       }
     }
 
+    const isSafeDocumentSource = (src?: string): boolean => {
+      if (!src || typeof src !== 'string') return false
+      const trimmed = src.trim()
+      if (trimmed.length > 7 * 1024 * 1024) return false // ~5 MB raw file max
+      return /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,/i.test(
+        trimmed
+      )
+    }
+
+    if (cleanSegments?.includes('Scientific Research')) {
+      const hasPaperTitle = typeof rawSubs.researchPaperTitle === 'string' && rawSubs.researchPaperTitle.trim().length >= 3
+      const hasPaperFile = typeof rawSubs.researchPaperFile === 'string' && isSafeDocumentSource(rawSubs.researchPaperFile)
+      if (!hasPaperTitle || !hasPaperFile) {
+        return res.status(400).json({
+          error: 'Research Paper Title and PDF/DOC/DOCX document upload (max 5 MB) are required for Scientific Research.'
+        })
+      }
+    }
+
     const yearTag = cleanProgram.includes('2027') ? '2027' : '2026'
     const usedTrackingIds = new Set(allApps.map((a) => (a.trackingId || '').toUpperCase()))
     const usedAppIds = new Set(allApps.map((a) => a.id))
@@ -1536,31 +1555,62 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       uniqueAppId = `app-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`
     } while (usedAppIds.has(uniqueAppId))
 
-    // Helper: Offload base64 submission image to its own private Vercel Blob file
+    // Helper: Offload base64 submission image to its own private Vercel Blob file (strict persistence)
     const offloadSubmissionImage = async (field: string, dataUri?: string): Promise<string | undefined> => {
       if (!dataUri || typeof dataUri !== 'string' || !isSafeImageSource(dataUri)) return undefined
       const trimmed = dataUri.trim()
       if (process.env.BLOB_READ_WRITE_TOKEN && trimmed.startsWith('data:image/')) {
-        try {
-          const match = trimmed.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
-          if (match) {
-            const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase()
-            const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
-            const imgBuffer = Buffer.from(match[2], 'base64')
-            const blobPath = `submissions/${trackingId}-${field}.${ext}`
-            await blobPut(blobPath, imgBuffer, {
-              access: 'private',
-              addRandomSuffix: false,
-              allowOverwrite: true,
-              contentType: mime
-            })
-            return `/api/applications/${encodeURIComponent(trackingId)}/submission/${field}`
-          }
-        } catch (err) {
-          console.error(`[SUBMISSION BLOB UPLOAD FALLBACK: ${field}]`, err)
+        const match = trimmed.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
+        if (match) {
+          const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase()
+          const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+          const imgBuffer = Buffer.from(match[2], 'base64')
+          const blobPath = `submissions/${trackingId}-${field}.${ext}`
+          await blobPut(blobPath, imgBuffer, {
+            access: 'private',
+            addRandomSuffix: false,
+            allowOverwrite: true,
+            contentType: mime
+          })
+          return `/api/applications/${encodeURIComponent(trackingId)}/submission/${field}`
         }
       }
       return trimmed
+    }
+
+    // Helper: Offload base64 PDF/DOC/DOCX research paper to its own private Vercel Blob file
+    const offloadSubmissionDocument = async (
+      field: string,
+      dataUri?: string
+    ): Promise<{ url: string; mime: string } | undefined> => {
+      if (!dataUri || typeof dataUri !== 'string' || !isSafeDocumentSource(dataUri)) return undefined
+      const trimmed = dataUri.trim()
+      const match = trimmed.match(
+        /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,(.+)$/i
+      )
+      if (!match) return undefined
+      const mime = match[1].toLowerCase()
+      const ext =
+        mime === 'application/pdf'
+          ? 'pdf'
+          : mime === 'application/msword'
+          ? 'doc'
+          : 'docx'
+      if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const docBuffer = Buffer.from(match[2], 'base64')
+        const blobPath = `submissions/${trackingId}-${field}.${ext}`
+        await blobPut(blobPath, docBuffer, {
+          access: 'private',
+          addRandomSuffix: false,
+          allowOverwrite: true,
+          contentType: mime
+        })
+        return {
+          url: `/api/applications/${encodeURIComponent(trackingId)}/submission/${field}`,
+          mime
+        }
+      }
+      return { url: trimmed, mime }
     }
 
     const cleanSubmissions: any = {}
@@ -1596,6 +1646,22 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     }
     if (rawSubs.projectImage) {
       cleanSubmissions.projectImage = await offloadSubmissionImage('project-display', rawSubs.projectImage)
+    }
+    if (rawSubs.researchPaperTitle) {
+      cleanSubmissions.researchPaperTitle = String(rawSubs.researchPaperTitle).trim().slice(0, 200)
+    }
+    if (rawSubs.researchPaperAbstract) {
+      cleanSubmissions.researchPaperAbstract = String(rawSubs.researchPaperAbstract).trim().slice(0, 4000)
+    }
+    if (rawSubs.researchPaperFile) {
+      const uploadedDoc = await offloadSubmissionDocument('scientific-research', rawSubs.researchPaperFile)
+      if (uploadedDoc) {
+        cleanSubmissions.researchPaperFile = uploadedDoc.url
+        cleanSubmissions.researchPaperMime = uploadedDoc.mime
+        cleanSubmissions.researchPaperFileName = rawSubs.researchPaperFileName
+          ? String(rawSubs.researchPaperFileName).replace(/[^\w.\-\s()]/g, '').trim().slice(0, 120)
+          : `${trackingId}-research-paper.${uploadedDoc.mime === 'application/pdf' ? 'pdf' : 'docx'}`
+      }
     }
 
     const hasAnySubmission = Object.keys(cleanSubmissions).length > 0
@@ -1652,7 +1718,13 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       message: `Registration confirmed! Tracking ID ${trackingId} has been logged in the UYFSR registry.`
     })
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to process registration.' })
+    if (err?.code === 'DUPLICATE_EMAIL_REGISTRATION') {
+      return res.status(409).json({
+        error: 'This email address is already registered for National Youth Innovation Summit 2027. Duplicate registrations are not permitted.'
+      })
+    }
+    console.error('[REGISTER ERROR]', err)
+    return res.status(500).json({ error: 'Failed to process registration. Please try again.' })
   }
 })
 
@@ -1831,7 +1903,7 @@ app.get('/api/applications/:id/submission/:field', async (req: Request, res: Res
     if (!officer) {
       return res.status(401).json({ error: 'Authentication required to inspect segment submissions.' })
     }
-    const allowedFields = new Set(['wall-magazine', 'photography', 'scifi-story', 'project-display'])
+    const allowedFields = new Set(['wall-magazine', 'photography', 'scifi-story', 'project-display', 'scientific-research'])
     const field = String(req.params.field || '').trim().toLowerCase()
     if (!allowedFields.has(field)) {
       return res.status(400).json({ error: 'Invalid submission field.' })
@@ -1850,13 +1922,27 @@ app.get('/api/applications/:id/submission/:field', async (req: Request, res: Res
     const tid = target?.trackingId || rawId
 
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      for (const ext of ['jpg', 'png', 'webp']) {
+      const exts = field === 'scientific-research' ? ['pdf', 'docx', 'doc'] : ['jpg', 'png', 'webp']
+      for (const ext of exts) {
         try {
           const result = await blobGet(`submissions/${tid}-${field}.${ext}`, { access: 'private' })
           if (result && result.statusCode === 200 && result.stream) {
             const buf = Buffer.from(await new Response(result.stream).arrayBuffer())
-            res.setHeader('Content-Type', result.blob.contentType || `image/${ext === 'jpg' ? 'jpeg' : ext}`)
+            const fallbackMime =
+              ext === 'pdf'
+                ? 'application/pdf'
+                : ext === 'doc'
+                ? 'application/msword'
+                : ext === 'docx'
+                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                : `image/${ext === 'jpg' ? 'jpeg' : ext}`
+            res.setHeader('Content-Type', result.blob.contentType || fallbackMime)
             res.setHeader('Cache-Control', 'private, max-age=3600')
+            if (field === 'scientific-research') {
+              const safeName = (target?.submissions?.researchPaperFileName || `${tid}-research.${ext}`).replace(/"/g, '')
+              const disp = ext === 'pdf' ? 'inline' : 'attachment'
+              res.setHeader('Content-Disposition', `${disp}; filename="${safeName}"`)
+            }
             return res.send(buf)
           }
         } catch {
@@ -1869,11 +1955,12 @@ app.get('/api/applications/:id/submission/:field', async (req: Request, res: Res
       'wall-magazine': 'wallMagazineImage',
       photography: 'photographyImage',
       'scifi-story': 'scifiStoryImage',
-      'project-display': 'projectImage'
+      'project-display': 'projectImage',
+      'scientific-research': 'researchPaperFile'
     }
     const inlineVal = target?.submissions?.[propMap[field]]
-    if (inlineVal && inlineVal.startsWith('data:image/')) {
-      const m = inlineVal.match(/^data:(image\/[a-z+]+);base64,(.+)$/i)
+    if (inlineVal && inlineVal.startsWith('data:')) {
+      const m = inlineVal.match(/^data:([^;]+);base64,(.+)$/i)
       if (m) {
         res.setHeader('Content-Type', m[1])
         return res.send(Buffer.from(m[2], 'base64'))

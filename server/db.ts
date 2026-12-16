@@ -44,6 +44,11 @@ export interface SegmentSubmissions {
   projectTitle?: string
   projectDescription?: string
   projectImage?: string
+  researchPaperTitle?: string
+  researchPaperAbstract?: string
+  researchPaperFile?: string
+  researchPaperFileName?: string
+  researchPaperMime?: string
 }
 
 export interface Application {
@@ -253,7 +258,7 @@ export const defaultSiteContent: SiteContent = {
     studentsSuffix: 'K+',
     studentsLabel: 'Students guided in research',
     studentsSub: 'School & college cohorts nationwide',
-    categoriesTarget: 10,
+    categoriesTarget: 11,
     categoriesLabel: 'Competition segments',
     categoriesSub: 'National Youth Innovation Summit 2027',
     alliancesTarget: 11,
@@ -1018,6 +1023,22 @@ class JsonDatabase {
           (itemTracking && existing?.trackingId === itemTracking)
       )
       if (!alreadyExists) {
+        // Atomic duplicate email+program protection inside the locked mutation
+        if (table === 'applications') {
+          const newEmail = String((item as any)?.email || '').trim().toLowerCase()
+          const newProgram = String((item as any)?.program || '').trim().toLowerCase()
+          const dupEmail = list.some(
+            (existing) =>
+              existing?.status !== 'rejected' &&
+              String(existing?.email || '').trim().toLowerCase() === newEmail &&
+              String(existing?.program || '').trim().toLowerCase() === newProgram
+          )
+          if (dupEmail) {
+            const err: any = new Error('DUPLICATE_EMAIL_REGISTRATION')
+            err.code = 'DUPLICATE_EMAIL_REGISTRATION'
+            throw err
+          }
+        }
         list.push(item)
       }
       return true

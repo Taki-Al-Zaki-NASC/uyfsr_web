@@ -26,6 +26,11 @@ export interface SegmentSubmissions {
   projectTitle?: string
   projectDescription?: string
   projectImage?: string
+  researchPaperTitle?: string
+  researchPaperAbstract?: string
+  researchPaperFile?: string
+  researchPaperFileName?: string
+  researchPaperMime?: string
 }
 
 export interface ApplicationRecord {

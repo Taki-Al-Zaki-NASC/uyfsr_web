@@ -73,7 +73,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenJoin, heroData }) => {
   const studentsSuffix = heroData?.studentsSuffix ?? 'K+'
   const studentsLabel = heroData?.studentsLabel || 'Students guided in research'
   const studentsSub = heroData?.studentsSub || 'School & college cohorts nationwide'
-  const categoriesTarget = heroData?.categoriesTarget ?? 10
+  const categoriesTarget = heroData?.categoriesTarget ?? 11
   const categoriesLabel = heroData?.categoriesLabel || 'Competition segments'
   const categoriesSub = heroData?.categoriesSub || 'National Youth Innovation Summit 2027'
   const alliancesTarget = heroData?.alliancesTarget ?? 11
