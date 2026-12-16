@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit'
 import crypto from 'crypto'
 import { get as blobGet, put as blobPut } from '@vercel/blob'
 import { db, Executive, Application, StudentSubmission, Voucher, Message, Meeting, SiteContent } from './db.js'
+import { isGoogleDriveConfigured, uploadToGoogleDrive } from './drive.js'
 import { scrapeFacebookFeed } from './scraper.js'
 import {
   sendRegistrationEmail,
@@ -1410,6 +1411,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       teamMembers,
       submissions,
       notes,
+      ambassadorRef,
       voucherCode,
       mfsMethod,
       mfsPhone,
@@ -1555,30 +1557,38 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       uniqueAppId = `app-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`
     } while (usedAppIds.has(uniqueAppId))
 
-    // Helper: Offload base64 submission image to its own private Vercel Blob file (strict persistence)
+    // Helper: Offload base64 submission image to Google Drive (15 GB) if connected, else private Vercel Blob
     const offloadSubmissionImage = async (field: string, dataUri?: string): Promise<string | undefined> => {
       if (!dataUri || typeof dataUri !== 'string' || !isSafeImageSource(dataUri)) return undefined
       const trimmed = dataUri.trim()
-      if (process.env.BLOB_READ_WRITE_TOKEN && trimmed.startsWith('data:image/')) {
-        const match = trimmed.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
-        if (match) {
-          const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase()
-          const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
-          const imgBuffer = Buffer.from(match[2], 'base64')
-          const blobPath = `submissions/${trackingId}-${field}.${ext}`
-          await blobPut(blobPath, imgBuffer, {
-            access: 'private',
-            addRandomSuffix: false,
-            allowOverwrite: true,
-            contentType: mime
-          })
-          return `/api/applications/${encodeURIComponent(trackingId)}/submission/${field}`
-        }
+      const match = trimmed.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
+      if (!match) return trimmed
+      const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase()
+      const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+      if (isGoogleDriveConfigured()) {
+        const driveRes = await uploadToGoogleDrive({
+          folder: 'images',
+          fileName: `${trackingId}-${field}.${ext}`,
+          mimeType: mime,
+          base64: match[2]
+        })
+        if (driveRes?.url) return driveRes.url
+      }
+      if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const imgBuffer = Buffer.from(match[2], 'base64')
+        const blobPath = `submissions/${trackingId}-${field}.${ext}`
+        await blobPut(blobPath, imgBuffer, {
+          access: 'private',
+          addRandomSuffix: false,
+          allowOverwrite: true,
+          contentType: mime
+        })
+        return `/api/applications/${encodeURIComponent(trackingId)}/submission/${field}`
       }
       return trimmed
     }
 
-    // Helper: Offload base64 PDF/DOC/DOCX research paper to its own private Vercel Blob file
+    // Helper: Offload base64 PDF/DOC/DOCX research paper to Google Drive (15 GB) if connected, else private Vercel Blob
     const offloadSubmissionDocument = async (
       field: string,
       dataUri?: string
@@ -1596,6 +1606,20 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
           : mime === 'application/msword'
           ? 'doc'
           : 'docx'
+      if (isGoogleDriveConfigured()) {
+        const driveRes = await uploadToGoogleDrive({
+          folder: 'research_papers',
+          fileName: `${trackingId}-${field}.${ext}`,
+          mimeType: mime,
+          base64: match[2]
+        })
+        if (driveRes?.url) {
+          return {
+            url: mime === 'application/pdf' ? driveRes.url : driveRes.downloadUrl,
+            mime
+          }
+        }
+      }
       if (process.env.BLOB_READ_WRITE_TOKEN) {
         const docBuffer = Buffer.from(match[2], 'base64')
         const blobPath = `submissions/${trackingId}-${field}.${ext}`
@@ -1689,6 +1713,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       teamMembers: teamMembers ? String(teamMembers).trim().slice(0, 400) : undefined,
       submissions: hasAnySubmission ? cleanSubmissions : undefined,
       notes: notes ? String(notes).trim().slice(0, 1000) : undefined,
+      referredBy: ambassadorRef ? String(ambassadorRef).trim().slice(0, 120) : undefined,
       voucherCode: voucherCode ? String(voucherCode).trim().toUpperCase().slice(0, 50) : undefined,
       mfsMethod: mfsMethod ? String(mfsMethod).trim() : undefined,
       mfsPhone: mfsPhone ? String(mfsPhone).trim() : undefined,

@@ -336,6 +336,7 @@ export async function apiRegisterStudent(payload: {
   teamName?: string
   teamMembers?: string
   submissions?: SegmentSubmissions
+  ambassadorRef?: string
   notes?: string
   voucherCode?: string
   mfsMethod?: string

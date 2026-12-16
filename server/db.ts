@@ -3,6 +3,7 @@ import path from 'path'
 import os from 'os'
 import { fileURLToPath } from 'url'
 import { get as blobGet, put as blobPut } from '@vercel/blob'
+import { backupDatabaseToGoogleDrive, isGoogleDriveConfigured } from './drive.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -960,6 +961,9 @@ class JsonDatabase {
       this.lastBlobSyncAt = Date.now()
     }
     await fs.writeFile(DB_FILE, payload, 'utf-8').catch(() => {})
+    if (isGoogleDriveConfigured()) {
+      await backupDatabaseToGoogleDrive(payload).catch(() => {})
+    }
   }
 
   private async runAtomicMutation(mutator: () => boolean | void): Promise<boolean> {

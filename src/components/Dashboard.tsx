@@ -663,6 +663,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       'Team Name',
       'Team Members',
       'Submitted Entries',
+      'Campus Ambassador Reference',
       'Audit Hash',
       'Enrolment Status',
       'Mailed'
@@ -702,6 +703,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         a.teamName || '',
         a.teamMembers || '',
         subSummary.join(' ; '),
+        a.referredBy || '',
         a.paymentAuditHash || '',
         a.status,
         a.mailed ? 'Yes' : 'No'

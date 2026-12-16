@@ -51,6 +51,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     participantCategory: 'Higher Secondary Category (Classes 11–University)',
     studentClass: '',
     teamName: '',
+    ambassadorRef: '',
     notes: ''
   })
 
@@ -407,6 +408,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         teamName: isNyisSelected && hasTeamSegment ? formData.teamName.trim() : undefined,
         teamMembers: formattedTeammates,
         submissions: Object.keys(activeSubmissions).length > 0 ? activeSubmissions : undefined,
+        ambassadorRef: formData.ambassadorRef.trim() || undefined,
         notes: formData.notes.trim() || undefined
       })
 
@@ -1181,6 +1183,20 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                     )}
                   </div>
                 )}
+
+                {/* Campus Ambassador Reference (Optional — No Discount / Offer) */}
+                <div className="p-4 bg-[#f7f7f5] border border-[#ecece9] space-y-1.5">
+                  <label className="block text-[13px] font-semibold text-[#111111]">
+                    Campus Ambassador Reference <span className="text-[#2b2b28]/65 font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Ambassador Name or Reference Code (if referred by a Campus Ambassador)"
+                    value={formData.ambassadorRef}
+                    onChange={(e) => setFormData({ ...formData, ambassadorRef: e.target.value })}
+                    className="w-full px-3.5 py-2.5 text-[13.5px] bg-white border border-[#ecece9] text-[#111111] focus:border-[#0c7866] outline-none"
+                  />
+                </div>
 
                 <div className="pt-2">
                   <button
