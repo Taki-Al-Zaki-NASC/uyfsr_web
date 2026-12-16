@@ -3172,8 +3172,24 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                           {amb.trackingId || amb.id}
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-[#111111]">{amb.name}</div>
-                          <div className="text-[12px] text-[#2b2b28]/80">{amb.email} · {amb.phone || '—'}</div>
+                          <div className="flex items-center gap-2.5">
+                            {amb.submissions?.ambassadorPhoto && (() => {
+                              const tok = typeof window !== 'undefined' ? localStorage.getItem('uyfsr_auth_token') || '' : ''
+                              const rawSrc = amb.submissions.ambassadorPhoto
+                              const src = rawSrc.startsWith('/api/') && tok ? `${rawSrc}?token=${encodeURIComponent(tok)}` : rawSrc
+                              return (
+                                <img
+                                  src={src}
+                                  alt={amb.name}
+                                  className="w-9 h-9 rounded-full object-cover object-top border border-[#dcdcd8] shrink-0"
+                                />
+                              )
+                            })()}
+                            <div>
+                              <div className="font-semibold text-[#111111]">{amb.name}</div>
+                              <div className="text-[12px] text-[#2b2b28]/80">{amb.email} · {amb.phone || '—'}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-[#2b2b28]">{amb.institution}</td>
                         <td className="py-3.5 px-4">
@@ -3232,6 +3248,17 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                                 className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[12px] font-medium cursor-pointer"
                               >
                                 Reject
+                              </button>
+                            )}
+                            {isCEO && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteApplicant(amb.id)}
+                                title="Purge Ambassador Record"
+                                className="px-2.5 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[12px] font-medium cursor-pointer inline-flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Purge</span>
                               </button>
                             )}
                           </div>

@@ -870,30 +870,33 @@ export async function sendStatusUpdateEmail(app: Application, previousStatus: st
   if (!app.notifiedStatuses) app.notifiedStatuses = []
   app.notifiedStatuses.push(app.status)
 
+  const isAmbassador =
+    String(app.trackingId || '').toUpperCase().startsWith('UYFSR-AMB-') ||
+    String(app.program || '').toLowerCase().includes('ambassador')
   const isApproved = app.status === 'approved'
   const isUnderReview = app.status === 'under_review' || app.status === 'reviewing'
-  const isPaymentVerified = app.status === 'payment_verified'
 
-  let stageTitle = 'Stage 2: Central Secretariat Document & Identity Verification'
+  let stageTitle = isAmbassador
+    ? 'Campus Ambassador Nomination Review'
+    : 'Stage 2: Academic Jury & Secretariat Review'
   let stageStatus = 'In Progress'
-  let note = `Your application processing status has been officially updated to ${app.status}.`
+  let note = `Your application status has been officially updated to ${app.status}.`
 
   if (isApproved) {
-    stageStatus = 'Approved & Verified'
-    note =
-      'Congratulations! Your enrolment has been officially APPROVED and ratified under the executive seal of the Chief Executive Officer (Mustafiz Bin Jihad). Stage 2 (Document & Identity Verification) is now complete. You have been officially admitted into the cohort.'
+    stageStatus = 'Approved & Confirmed'
+    note = isAmbassador
+      ? 'Congratulations! Your nomination as a Campus Ambassador for National Youth Innovation Summit 2027 (NYIS 2027) has been officially approved by the Chief Executive Officer (Mustafiz Bin Jihad).'
+      : 'Congratulations! Your NYIS 2027 registration and submitted entry have been officially APPROVED and ratified under the executive seal of the Chief Executive Officer (Mustafiz Bin Jihad).'
   } else if (isUnderReview) {
     stageStatus = 'Under Active Review'
-    note =
-      'Your application is currently in Stage 2 (Central Secretariat Document & Identity Verification). Our admissions council is actively reviewing your academic details, category prerequisites, and submitted credentials.'
-  } else if (isPaymentVerified) {
-    stageStatus = 'Fee Verified · Entering Stage 2'
-    note =
-      'Your registration fee (bKash/Nagad) has been verified by the finance desk. Your profile is now entering Stage 2: Central Secretariat Document & Identity Verification.'
+    note = isAmbassador
+      ? 'Your Campus Ambassador nomination is currently under active review by the UYFSR Central Secretariat.'
+      : 'Your NYIS 2027 submission is currently under active review in Stage 2 by the Academic Jury and Central Secretariat.'
   } else if (app.status === 'rejected') {
-    stageStatus = 'Unsuccessful'
-    note =
-      'Your application could not be verified or accepted at this time. Please contact the admissions secretariat at uyfsr.org@gmail.com for details.'
+    stageStatus = 'Not Selected'
+    note = isAmbassador
+      ? 'Thank you for your interest in representing UYFSR as a Campus Ambassador for NYIS 2027. After careful review, we are unable to move forward with your nomination at this time. For questions, contact uyfsr.org@gmail.com.'
+      : 'Your application could not be verified or accepted at this time. Please contact the admissions secretariat at uyfsr.org@gmail.com for details.'
   }
 
   const safeName = escapeHtml(app.name)
@@ -904,14 +907,16 @@ export async function sendStatusUpdateEmail(app: Application, previousStatus: st
   const safeStageStatus = escapeHtml(stageStatus)
   const safeNote = escapeHtml(note)
 
-  // Subject line crafted to avoid Spam/Junk filters (no excessive caps or spam trigger symbols)
-  let subjectText = `UYFSR Admissions Update: Verification Status for ${app.name} (${app.trackingId})`
+  // Subject line crafted to avoid Spam/Junk filters
+  let subjectText = isAmbassador
+    ? `UYFSR Campus Ambassador Update for ${app.name} (${app.trackingId})`
+    : `UYFSR NYIS 2027 Update: Status for ${app.name} (${app.trackingId})`
   if (isApproved) {
-    subjectText = `Official Notice: Enrolment Approved for ${app.name} (${app.trackingId})`
+    subjectText = isAmbassador
+      ? `Official Notice: Campus Ambassador Approved — ${app.name} (${app.trackingId})`
+      : `Official Notice: NYIS 2027 Registration Approved — ${app.name} (${app.trackingId})`
   } else if (isUnderReview) {
-    subjectText = `UYFSR Admissions: Document & Identity Verification In Progress (${app.trackingId})`
-  } else if (isPaymentVerified) {
-    subjectText = `UYFSR Admissions: Registration Fee Verified (${app.trackingId})`
+    subjectText = `UYFSR Review In Progress: ${app.name} (${app.trackingId})`
   }
   const subject = sanitizeHeader(subjectText)
 
@@ -934,9 +939,8 @@ SECRETARIAT STATUS DIRECTIVE:
 ${note}
 
 STAGE PROGRESSION:
-1. Application & Payment Logged:              Completed
-2. Document & Identity Verification (Stage 2): ${isApproved ? 'Approved & Completed' : isUnderReview ? 'In Progress' : 'Pending'}
-3. Supplementary Intake & Orientation (Stage 3): ${isApproved ? 'Next Phase' : 'Upcoming'}
+1. ${isAmbassador ? 'Campus Ambassador Nomination Logged' : 'Registration & Submission Logged'}: Completed
+2. ${isAmbassador ? 'Secretariat Selection Review' : 'Academic Jury & Secretariat Review'}: ${stageStatus}
 
 For any questions, reach out directly to the Secretariat Admissions Registry at uyfsr.org@gmail.com or +880 1969-510239.
 
@@ -1019,15 +1023,14 @@ Dhaka, Bangladesh · Science, research, and reform by youth.
                 </tr>
               </table>
 
-              <!-- Stage Progression Pipeline -->
+              <!-- Stage Progression Pipeline (2 Stages Max — No Stage 3 or Payment) -->
               <div style="margin-bottom: 24px; padding: 16px 20px; background-color: #fafaf8; border: 1px solid #ecece9;">
                 <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #111111; margin-bottom: 12px;">
-                  Enrolment Pipeline Progress
+                  ${isAmbassador ? 'Nomination Review Status' : 'Application Progress'}
                 </div>
                 <div style="font-size: 13px; line-height: 1.8; color: #2b2b28;">
-                  <div>&#10003; <strong>Stage 1:</strong> Application &amp; Payment Logged &mdash; <span style="color: #0c7866; font-weight: 600;">Completed</span></div>
-                  <div>${isApproved ? '&#10003;' : '&bull;'} <strong>Stage 2:</strong> Document &amp; Identity Verification &mdash; <span style="color: ${isApproved ? '#0c7866' : '#d97706'}; font-weight: 600;">${safeStageStatus}</span></div>
-                  <div>&bull; <strong>Stage 3:</strong> Supplementary Intake Form &amp; Orientation &mdash; <span style="color: #666662;">${isApproved ? 'Active Next Phase' : 'Upcoming'}</span></div>
+                  <div>&#10003; <strong>Stage 1:</strong> ${isAmbassador ? 'Campus Ambassador Nomination Logged' : 'Registration &amp; Submission Logged'} &mdash; <span style="color: #0c7866; font-weight: 600;">Completed</span></div>
+                  <div>${isApproved ? '&#10003;' : '&bull;'} <strong>Stage 2:</strong> ${isAmbassador ? 'Secretariat Selection Review' : 'Academic Jury &amp; Secretariat Review'} &mdash; <span style="color: ${isApproved ? '#0c7866' : app.status === 'rejected' ? '#be123c' : '#d97706'}; font-weight: 600;">${safeStageStatus}</span></div>
                 </div>
               </div>
 

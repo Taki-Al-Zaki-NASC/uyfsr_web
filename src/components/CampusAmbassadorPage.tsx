@@ -1,6 +1,11 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { sounds } from '../lib/audio'
-import { apiApplyAmbassador } from '../lib/api'
+import {
+  apiApplyAmbassador,
+  apiSendRegistrationOtp,
+  apiVerifyRegistrationOtp
+} from '../lib/api'
+import { compressImageFile } from '../lib/imageUtils'
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,10 +18,13 @@ import {
   ShieldCheck,
   Building,
   Mail,
+  MailCheck,
   Phone,
   User,
   MapPin,
-  GraduationCap
+  GraduationCap,
+  Upload,
+  Camera
 } from 'lucide-react'
 
 interface CampusAmbassadorPageProps {
@@ -31,14 +39,112 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
     institution: '',
     gradeYear: '',
     district: '',
+    detailedAddress: '',
     experience: '',
     statement: '',
     socialLink: ''
   })
 
+  const [ambassadorPhoto, setAmbassadorPhoto] = useState<string>('')
+  const [otpChallenge, setOtpChallenge] = useState('')
+  const [otpInput, setOtpInput] = useState('')
+  const [emailVerificationToken, setEmailVerificationToken] = useState('')
+  const [verifiedEmail, setVerifiedEmail] = useState('')
+  const [sendingOtp, setSendingOtp] = useState(false)
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
+  const [otpCooldown, setOtpCooldown] = useState(0)
+  const [otpNotice, setOtpNotice] = useState('')
+
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [submittedId, setSubmittedId] = useState<string | null>(null)
+
+  const isEmailVerified =
+    Boolean(emailVerificationToken) &&
+    verifiedEmail.toLowerCase() === formData.email.trim().toLowerCase() &&
+    formData.email.trim().length > 0
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return
+    const t = setInterval(() => setOtpCooldown((p) => (p > 0 ? p - 1 : 0)), 1000)
+    return () => clearInterval(t)
+  }, [otpCooldown])
+
+  const handleSendOtp = async () => {
+    setErrorMsg('')
+    setOtpNotice('')
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(formData.email.trim())) {
+      setErrorMsg('Please enter a valid email address first.')
+      return
+    }
+    setSendingOtp(true)
+    sounds.playClick()
+    try {
+      const res = await apiSendRegistrationOtp({
+        email: formData.email.trim(),
+        name: formData.name.trim() || undefined,
+        program: 'Campus Ambassador — NYIS 2027'
+      })
+      setOtpChallenge(res.otpChallenge)
+      setOtpInput('')
+      setEmailVerificationToken('')
+      setVerifiedEmail('')
+      setOtpCooldown(60)
+      setOtpNotice('6-digit verification code sent from uyfsr.org@gmail.com (check Inbox or Spam folder).')
+      sounds.playSuccess()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to send verification code.')
+    } finally {
+      setSendingOtp(false)
+    }
+  }
+
+  const handleVerifyOtp = async () => {
+    setErrorMsg('')
+    const cleanCode = otpInput.replace(/\D/g, '').trim()
+    if (cleanCode.length !== 6) {
+      setErrorMsg('Please enter the 6-digit verification code sent to your email.')
+      return
+    }
+    setVerifyingOtp(true)
+    sounds.playClick()
+    try {
+      const res = await apiVerifyRegistrationOtp({
+        email: formData.email.trim(),
+        otp: cleanCode,
+        otpChallenge
+      })
+      setEmailVerificationToken(res.emailVerificationToken)
+      setVerifiedEmail(res.email)
+      setOtpNotice('Email address verified!')
+      sounds.playSuccess()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Incorrect verification code. Please try again.')
+    } finally {
+      setVerifyingOtp(false)
+    }
+  }
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setErrorMsg('')
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 900,
+        maxHeight: 900,
+        quality: 0.85,
+        preserveTransparency: false
+      })
+      setAmbassadorPhoto(compressed)
+      sounds.playSuccess()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Please upload a valid JPG, PNG, or WebP photograph.')
+    } finally {
+      e.target.value = ''
+    }
+  }
 
   const isValidBdPhone = (p: string) => {
     const cleaned = p.replace(/[^\d+]/g, '')
@@ -68,9 +174,29 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
       return
     }
 
+    if (!isEmailVerified) {
+      setErrorMsg('Please verify your email address using the 6-digit verification code first.')
+      return
+    }
+
     const phoneValidation = isValidBdPhone(formData.phone)
     if (!phoneValidation.valid) {
       setErrorMsg('Please enter a valid 11-digit Bangladeshi mobile number (013–019).')
+      return
+    }
+
+    if (!formData.district.trim()) {
+      setErrorMsg('Please enter your City / District.')
+      return
+    }
+
+    if (!formData.detailedAddress.trim() || formData.detailedAddress.trim().length < 5) {
+      setErrorMsg('Please provide your detailed address (House / Road / Area / Thana).')
+      return
+    }
+
+    if (!ambassadorPhoto) {
+      setErrorMsg('Please upload your official portrait photograph to submit your Campus Ambassador nomination.')
       return
     }
 
@@ -91,10 +217,13 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
       const res = await apiApplyAmbassador({
         name: formData.name.trim(),
         email: formData.email.trim(),
+        emailVerificationToken,
         phone: phoneValidation.normalized,
         institution: formData.institution.trim(),
         gradeYear: formData.gradeYear.trim() || undefined,
-        district: formData.district.trim() || undefined,
+        district: formData.district.trim(),
+        detailedAddress: formData.detailedAddress.trim(),
+        ambassadorPhoto,
         experience: formData.experience.trim() || undefined,
         statement: formData.statement.trim(),
         socialLink: formData.socialLink.trim() || undefined
@@ -286,22 +415,126 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-[13px] font-semibold text-[#111111] mb-1">
-                      Official Email Address *
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#2b2b28]/60" />
-                      <input
-                        type="email"
-                        required
-                        placeholder="e.g. tanvir@gmail.com"
-                        value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full pl-9 pr-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#dcdcd8] text-[#111111] focus:border-[#111111] outline-none rounded-xs"
-                      />
+                  <div className="sm:col-span-2">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[13px] font-semibold text-[#111111]">
+                        Official Email Address *
+                      </label>
+                      {isEmailVerified ? (
+                        <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#064e43] bg-[#0c7866]/15 px-2 py-0.5">
+                          <MailCheck className="w-3.5 h-3.5 text-[#0c7866]" />
+                          <span>Email Verified</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-[#2b2b28]/70">Verification required</span>
+                      )}
                     </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="relative flex-1">
+                        <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#2b2b28]/60" />
+                        <input
+                          type="email"
+                          required
+                          placeholder="e.g. tanvir@gmail.com"
+                          value={formData.email}
+                          onChange={(e) => {
+                            const nextEmail = e.target.value
+                            setFormData({ ...formData, email: nextEmail })
+                            if (nextEmail.trim().toLowerCase() !== verifiedEmail.toLowerCase()) {
+                              setEmailVerificationToken('')
+                              setVerifiedEmail('')
+                              setOtpChallenge('')
+                              setOtpInput('')
+                              setOtpNotice('')
+                            }
+                          }}
+                          className={`w-full pl-9 pr-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border text-[#111111] outline-none rounded-xs ${
+                            isEmailVerified ? 'border-[#0c7866] bg-[#0c7866]/5' : 'border-[#dcdcd8] focus:border-[#111111]'
+                          }`}
+                        />
+                      </div>
+                      {!isEmailVerified && (
+                        <button
+                          type="button"
+                          onClick={handleSendOtp}
+                          disabled={sendingOtp || otpCooldown > 0}
+                          className="w-full sm:w-auto px-4 py-2.5 bg-[#111111] hover:bg-[#0c7866] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0 rounded-xs"
+                        >
+                          {sendingOtp
+                            ? 'Sending...'
+                            : otpCooldown > 0
+                            ? `Resend (${otpCooldown}s)`
+                            : otpChallenge
+                            ? 'Resend Code'
+                            : 'Send Code'}
+                        </button>
+                      )}
+                    </div>
+
+                    {otpChallenge && !isEmailVerified && (
+                      <div className="mt-2.5 p-3 bg-[#f0fdf4] border border-[#0c7866]/40 space-y-2 rounded-xs">
+                        <div className="text-[12px] text-[#064e43] font-medium">
+                          {otpNotice || 'Enter the 6-digit code sent from uyfsr.org@gmail.com (check Inbox or Spam folder):'}
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            placeholder="Enter 6-digit code"
+                            value={otpInput}
+                            onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            className="flex-1 px-3 py-2 text-[14px] font-mono tracking-[0.2em] bg-white border border-[#0c7866]/50 text-[#111111] outline-none rounded-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleVerifyOtp}
+                            disabled={verifyingOtp || otpInput.length !== 6}
+                            className="w-full sm:w-auto px-4 py-2 bg-[#0c7866] hover:bg-[#064e43] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50 shrink-0 rounded-xs"
+                          >
+                            {verifyingOtp ? 'Verifying...' : 'Verify Email'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
+                </div>
+
+                {/* Mandatory Candidate Portrait Photo Upload */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#111111] mb-1.5">
+                    Candidate Portrait Photograph *
+                  </label>
+                  <label className="flex items-center gap-3 p-3 border border-dashed border-[#0c7866] bg-[#f7f7f5] hover:bg-[#ecece9]/70 cursor-pointer transition-colors rounded-xs">
+                    {ambassadorPhoto ? (
+                      <img
+                        src={ambassadorPhoto}
+                        alt="Candidate portrait preview"
+                        className="w-16 h-16 object-cover object-top border border-[#dcdcd8] rounded-xs shrink-0"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 bg-white border border-[#dcdcd8] flex items-center justify-center text-[#0c7866] shrink-0 rounded-xs">
+                        <Camera className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[13px] font-semibold text-[#111111]">
+                        {ambassadorPhoto
+                          ? 'Portrait Photograph Uploaded ✓ (Click to replace)'
+                          : 'Click to Upload Your Clear Portrait Photo (JPG / PNG / WebP)'}
+                      </div>
+                      <div className="text-[11.5px] text-[#2b2b28]/75">
+                        Used for your official NYIS 2027 Campus Ambassador E-ID Card &amp; Secretariat Verification
+                      </div>
+                    </div>
+                    <Upload className="w-4 h-4 text-[#0c7866] shrink-0 hidden sm:block" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -341,6 +574,20 @@ export const CampusAmbassadorPage: React.FC<CampusAmbassadorPageProps> = ({ onBa
                       />
                     </div>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#111111] mb-1">
+                    Detailed Address (House / Road / Area / Thana) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. House 14, Road 6, Dhanmondi, Dhaka-1209"
+                    value={formData.detailedAddress}
+                    onChange={(e) => setFormData({ ...formData, detailedAddress: e.target.value })}
+                    className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#dcdcd8] text-[#111111] focus:border-[#111111] outline-none rounded-xs"
+                  />
                 </div>
               </div>
 

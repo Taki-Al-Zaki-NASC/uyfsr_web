@@ -278,6 +278,35 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
                 <span>Submitted Competition Entries (Click Any Image to Zoom)</span>
               </h3>
               <div className="bg-[#fafaf8] p-4 border border-[#ecece9] space-y-4">
+                {/* Campus Ambassador Portrait Photograph */}
+                {applicant.submissions.ambassadorPhoto && (() => {
+                  const src = resolveSecureSrc(applicant.submissions.ambassadorPhoto)
+                  return (
+                    <div className="p-3.5 bg-white border border-[#dcdcd8] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-[13px] font-bold text-[#111111]">
+                          <Camera className="w-4 h-4 text-[#0c7866]" />
+                          <span>Campus Ambassador Portrait Photograph</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setZoomViewer({ src, title: `Ambassador Portrait — ${applicant.name}`, scale: 1 })}
+                          className="px-2.5 py-1 bg-[#0c7866] hover:bg-[#064e43] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>Zoom &amp; Inspect</span>
+                        </button>
+                      </div>
+                      <img
+                        src={src}
+                        alt={`Portrait of ${applicant.name}`}
+                        onClick={() => setZoomViewer({ src, title: `Ambassador Portrait — ${applicant.name}`, scale: 1 })}
+                        className="w-40 h-40 object-cover object-top bg-[#f7f7f5] border border-[#ecece9] cursor-zoom-in"
+                      />
+                    </div>
+                  )
+                })()}
+
                 {/* Wall Magazine */}
                 {applicant.submissions.wallMagazineImage && (() => {
                   const src = resolveSecureSrc(applicant.submissions.wallMagazineImage)

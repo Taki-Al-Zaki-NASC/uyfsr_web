@@ -1401,6 +1401,8 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       email,
       emailVerificationToken,
       phone,
+      city,
+      detailedAddress,
       institution,
       program,
       category,
@@ -1464,6 +1466,19 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     if (emailProgramDup) {
       return res.status(409).json({
         error: `This email (${cleanEmail}) is already registered for "${cleanProgram}" (Tracking ID: ${emailProgramDup.trackingId}). Contact the secretariat if you need to modify your entry.`
+      })
+    }
+
+    const phoneProgramDup = allApps.find(
+      (a) =>
+        a.phone &&
+        normalizeBdPhoneServer(a.phone) === sanitizedPhone &&
+        a.program.toLowerCase() === cleanProgram.toLowerCase() &&
+        a.status !== 'rejected'
+    )
+    if (phoneProgramDup) {
+      return res.status(409).json({
+        error: `This mobile number (${sanitizedPhone}) is already registered for "${cleanProgram}" (Tracking ID: ${phoneProgramDup.trackingId}). One phone number can only be used once.`
       })
     }
 
@@ -1703,6 +1718,8 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       name: name.trim().slice(0, 120),
       email: cleanEmail.slice(0, 120),
       phone: sanitizedPhone,
+      city: city ? String(city).trim().slice(0, 80) : undefined,
+      detailedAddress: detailedAddress ? String(detailedAddress).trim().slice(0, 250) : undefined,
       institution: (institution || 'Independent Candidate').trim().slice(0, 150),
       program: cleanProgram,
       category: category ? String(category).trim().slice(0, 100) : participantCategory ? String(participantCategory).trim().slice(0, 100) : undefined,
@@ -1817,21 +1834,29 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
         error: 'This email address is already registered for National Youth Innovation Summit 2027. Duplicate registrations are not permitted.'
       })
     }
+    if (err?.code === 'DUPLICATE_PHONE_REGISTRATION') {
+      return res.status(409).json({
+        error: 'This mobile number is already registered for National Youth Innovation Summit 2027. One phone number can only be used once.'
+      })
+    }
     console.error('[REGISTER ERROR]', err)
     return res.status(500).json({ error: 'Failed to process registration. Please try again.' })
   }
 })
 
-// Apply as Campus Ambassador (100% Free Leadership Nomination - Zero Fees)
+// Apply as Campus Ambassador (NYIS 2027 — Email OTP Verified + Portrait Photo + City & Detailed Address)
 app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: Response) => {
   try {
     const {
       name,
       email,
+      emailVerificationToken,
       phone,
       institution,
       gradeYear,
       district,
+      detailedAddress,
+      ambassadorPhoto,
       experience,
       statement,
       socialLink
@@ -1845,9 +1870,28 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
       return res.status(400).json({ error: 'Name must be between 2 and 120 characters.' })
     }
 
+    const cleanAmbEmail = email.trim().toLowerCase()
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email.trim()) || email.trim().length > 120) {
+    if (!emailRegex.test(cleanAmbEmail) || cleanAmbEmail.length > 120) {
       return res.status(400).json({ error: 'Please enter a valid email address.' })
+    }
+
+    // Strict Email OTP Verification Check
+    const verifiedAmbToken = verifyEmailOtpPayload<{ type: string; email: string; exp: number }>(emailVerificationToken)
+    if (!verifiedAmbToken || verifiedAmbToken.type !== 'reg_email_verified' || verifiedAmbToken.email !== cleanAmbEmail) {
+      return res.status(400).json({
+        error: 'Please verify your email address with the 6-digit verification code before submitting.'
+      })
+    }
+
+    if (!district || typeof district !== 'string' || district.trim().length < 2) {
+      return res.status(400).json({ error: 'City / District is required.' })
+    }
+    if (!detailedAddress || typeof detailedAddress !== 'string' || detailedAddress.trim().length < 5) {
+      return res.status(400).json({ error: 'Detailed residential / institutional address is required.' })
+    }
+    if (!ambassadorPhoto || typeof ambassadorPhoto !== 'string' || !isSafeImageSource(ambassadorPhoto)) {
+      return res.status(400).json({ error: 'Candidate portrait photograph is required for Campus Ambassador nomination.' })
     }
 
     // Strict BD Phone Validation
@@ -1857,15 +1901,37 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
     else if (sanitizedPhone.startsWith('+88')) sanitizedPhone = sanitizedPhone.slice(3)
     sanitizedPhone = sanitizedPhone.replace(/\D/g, '')
 
-    if (sanitizedPhone) {
-      if (sanitizedPhone.length !== 11 || !/^01[3-9]\d{8}$/.test(sanitizedPhone)) {
-        return res.status(400).json({
-          error: 'Please enter a valid 11-digit Bangladeshi mobile number (013–019).'
-        })
-      }
+    if (sanitizedPhone.length !== 11 || !/^01[3-9]\d{8}$/.test(sanitizedPhone)) {
+      return res.status(400).json({
+        error: 'Please enter a valid 11-digit Bangladeshi mobile number (013–019).'
+      })
     }
 
     const existingAmbApps = await db.get('applications')
+    const dupAmbEmail = existingAmbApps.find(
+      (a) =>
+        a.email.toLowerCase() === cleanAmbEmail &&
+        a.program.toLowerCase().includes('ambassador') &&
+        a.status !== 'rejected'
+    )
+    if (dupAmbEmail) {
+      return res.status(409).json({
+        error: `This email (${cleanAmbEmail}) already has an active Campus Ambassador nomination (${dupAmbEmail.trackingId}).`
+      })
+    }
+    const dupAmbPhone = existingAmbApps.find(
+      (a) =>
+        a.phone &&
+        normalizeBdPhoneServer(a.phone) === sanitizedPhone &&
+        a.program.toLowerCase().includes('ambassador') &&
+        a.status !== 'rejected'
+    )
+    if (dupAmbPhone) {
+      return res.status(409).json({
+        error: `This mobile number (${sanitizedPhone}) already has an active Campus Ambassador nomination (${dupAmbPhone.trackingId}).`
+      })
+    }
+
     const usedAmbTracking = new Set(existingAmbApps.map((a) => (a.trackingId || '').toUpperCase()))
     const usedAmbIds = new Set(existingAmbApps.map((a) => a.id))
     let trackingId = ''
@@ -1877,9 +1943,37 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
       uniqueAmbId = `app-amb-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`
     } while (usedAmbIds.has(uniqueAmbId))
 
+    // Offload Ambassador portrait photo to Google Drive (15 GB) or private Vercel Blob
+    let storedPhotoUrl = ambassadorPhoto.trim()
+    const photoMatch = storedPhotoUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/i)
+    if (photoMatch) {
+      const mime = photoMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : photoMatch[1].toLowerCase()
+      const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+      if (isGoogleDriveConfigured()) {
+        const driveRes = await uploadToGoogleDrive({
+          folder: 'ambassadors',
+          fileName: `${trackingId}-ambassador-photo.${ext}`,
+          mimeType: mime,
+          base64: photoMatch[2]
+        }).catch(() => null)
+        if (driveRes?.url) storedPhotoUrl = driveRes.url
+      }
+      if (storedPhotoUrl.startsWith('data:image/') && process.env.BLOB_READ_WRITE_TOKEN) {
+        const imgBuffer = Buffer.from(photoMatch[2], 'base64')
+        await blobPut(`submissions/${trackingId}-ambassador-photo.${ext}`, imgBuffer, {
+          access: 'private',
+          addRandomSuffix: false,
+          allowOverwrite: true,
+          contentType: mime
+        })
+        storedPhotoUrl = `/api/applications/${encodeURIComponent(trackingId)}/submission/ambassador-photo`
+      }
+    }
+
     const notesSummary = [
       gradeYear ? `Academic Year / Class: ${String(gradeYear).trim()}` : '',
       district ? `District / City: ${String(district).trim()}` : '',
+      detailedAddress ? `Detailed Address: ${String(detailedAddress).trim()}` : '',
       experience ? `Leadership / Club Background: ${String(experience).trim()}` : '',
       statement ? `Statement of Purpose: ${String(statement).trim()}` : '',
       socialLink ? `Social / Portfolio Profile: ${String(socialLink).trim()}` : ''
@@ -1889,10 +1983,13 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
       id: uniqueAmbId,
       trackingId,
       name: name.trim().slice(0, 120),
-      email: email.trim().toLowerCase().slice(0, 120),
-      phone: sanitizedPhone || undefined,
+      email: cleanAmbEmail.slice(0, 120),
+      phone: sanitizedPhone,
+      city: district.trim().slice(0, 80),
+      detailedAddress: detailedAddress.trim().slice(0, 250),
       institution: (institution || 'Independent Student Representative').trim().slice(0, 150),
       program: 'Campus Ambassador — NYIS 2027',
+      submissions: { ambassadorPhoto: storedPhotoUrl },
       category: 'Campus Ambassador',
       notes: notesSummary || 'Campus Ambassador Cohort 2026 Application',
       mfsMethod: 'free_ambassador',
@@ -1999,7 +2096,7 @@ app.get('/api/applications/:id/submission/:field', async (req: Request, res: Res
     if (!officer) {
       return res.status(401).json({ error: 'Authentication required to inspect segment submissions.' })
     }
-    const allowedFields = new Set(['wall-magazine', 'photography', 'scifi-story', 'project-display', 'scientific-research'])
+    const allowedFields = new Set(['wall-magazine', 'photography', 'scifi-story', 'project-display', 'scientific-research', 'ambassador-photo'])
     const field = String(req.params.field || '').trim().toLowerCase()
     if (!allowedFields.has(field)) {
       return res.status(400).json({ error: 'Invalid submission field.' })
@@ -2052,7 +2149,8 @@ app.get('/api/applications/:id/submission/:field', async (req: Request, res: Res
       photography: 'photographyImage',
       'scifi-story': 'scifiStoryImage',
       'project-display': 'projectImage',
-      'scientific-research': 'researchPaperFile'
+      'scientific-research': 'researchPaperFile',
+      'ambassador-photo': 'ambassadorPhoto'
     }
     const inlineVal = target?.submissions?.[propMap[field]]
     if (inlineVal && inlineVal.startsWith('data:')) {

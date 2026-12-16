@@ -31,6 +31,7 @@ export interface SegmentSubmissions {
   researchPaperFile?: string
   researchPaperFileName?: string
   researchPaperMime?: string
+  ambassadorPhoto?: string
 }
 
 export interface ApplicationRecord {
@@ -327,6 +328,8 @@ export async function apiRegisterStudent(payload: {
   email: string
   emailVerificationToken?: string
   phone?: string
+  city?: string
+  detailedAddress?: string
   institution: string
   program: string
   category?: string
@@ -716,10 +719,13 @@ export async function apiSyncNews() {
 export async function apiApplyAmbassador(payload: {
   name: string
   email: string
+  emailVerificationToken?: string
   phone: string
   institution: string
   gradeYear?: string
   district?: string
+  detailedAddress?: string
+  ambassadorPhoto?: string
   experience?: string
   statement?: string
   socialLink?: string

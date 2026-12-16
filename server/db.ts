@@ -50,6 +50,7 @@ export interface SegmentSubmissions {
   researchPaperFile?: string
   researchPaperFileName?: string
   researchPaperMime?: string
+  ambassadorPhoto?: string
 }
 
 export interface Application {
@@ -58,6 +59,8 @@ export interface Application {
   name: string
   email: string
   phone?: string
+  city?: string
+  detailedAddress?: string
   institution: string
   program: string
   category?: string
@@ -1027,9 +1030,10 @@ class JsonDatabase {
           (itemTracking && existing?.trackingId === itemTracking)
       )
       if (!alreadyExists) {
-        // Atomic duplicate email+program protection inside the locked mutation
+        // Atomic duplicate email+program AND phone+program protection inside the locked mutation
         if (table === 'applications') {
           const newEmail = String((item as any)?.email || '').trim().toLowerCase()
+          const newPhone = String((item as any)?.phone || '').replace(/\D/g, '')
           const newProgram = String((item as any)?.program || '').trim().toLowerCase()
           const dupEmail = list.some(
             (existing) =>
@@ -1041,6 +1045,19 @@ class JsonDatabase {
             const err: any = new Error('DUPLICATE_EMAIL_REGISTRATION')
             err.code = 'DUPLICATE_EMAIL_REGISTRATION'
             throw err
+          }
+          if (newPhone.length === 11) {
+            const dupPhone = list.some(
+              (existing) =>
+                existing?.status !== 'rejected' &&
+                String(existing?.phone || '').replace(/\D/g, '') === newPhone &&
+                String(existing?.program || '').trim().toLowerCase() === newProgram
+            )
+            if (dupPhone) {
+              const err: any = new Error('DUPLICATE_PHONE_REGISTRATION')
+              err.code = 'DUPLICATE_PHONE_REGISTRATION'
+              throw err
+            }
           }
         }
         list.push(item)
