@@ -740,31 +740,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
   }
 
   const handleOpenInGoogleSheets = async () => {
-    if (filteredApplicants.length === 0) {
-      toast.error('No participant records to open in Google Sheets.')
-      return
-    }
     sounds.playClick()
-    const cleanCell = (val: unknown) =>
-      (val === undefined || val === null ? '' : String(val)).replace(/[\t\r\n]+/g, ' ').trim()
-    const { headers, rows } = buildApplicantExportMatrix()
-    const tsvContent = [
-      headers.map(cleanCell).join('\t'),
-      ...rows.map((r) => r.map(cleanCell).join('\t'))
-    ].join('\n')
-
-    try {
-      await navigator.clipboard.writeText(tsvContent)
-      window.open('https://docs.google.com/spreadsheets/create', '_blank', 'noopener,noreferrer')
-      sounds.playSuccess()
-      toast.success(
-        `Copied ${filteredApplicants.length} rows! In the new Google Sheet, press Ctrl+V (or Cmd+V) to paste the full table.`
-      )
-    } catch {
-      handleExportApplicantsCsv()
-      window.open('https://docs.google.com/spreadsheets/create', '_blank', 'noopener,noreferrer')
-      toast.info('CSV downloaded! In Google Sheets, click File → Import → Upload to open it.')
-    }
+    const liveSheetUrl = 'https://docs.google.com/spreadsheets/d/15O-4DaKHZCLTTogh_qlELNJCKJzkdnUgm-gTlalpEEE/edit'
+    window.open(liveSheetUrl, '_blank', 'noopener,noreferrer')
+    sounds.playSuccess()
+    toast.success('Opening live UYFSR NYIS 2027 Google Sheet (auto-synced with registrations)!')
   }
 
   // Fetch real applications from central backend server
