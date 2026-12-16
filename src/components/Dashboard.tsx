@@ -538,7 +538,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Main active tab
   const [activeTab, setActiveTab] = useState<
-    'ecard' | 'portfolio' | 'chat' | 'vouchers' | 'meetings' | 'directory' | 'applicants' | 'cms'
+    'ecard' | 'portfolio' | 'chat' | 'vouchers' | 'meetings' | 'directory' | 'applicants' | 'ambassadors' | 'cms'
   >('ecard')
 
   // Applicant Dossier Modal
@@ -987,11 +987,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
           : newStatus === 'Rejected'
           ? 'rejected'
           : 'submitted'
-      await apiUpdateApplicationStatus(id, backendStatus, currentProfile.name)
+      const statusRes = await apiUpdateApplicationStatus(id, backendStatus, currentProfile.name)
 
       if (newStatus === 'Approved') {
         sounds.playSuccess()
-        toast.success(`Applicant ${id} formally APPROVED under CEO executive seal (Mustafiz Bin Jihad). Email confirmation dispatched.`)
+        if (statusRes?.generatedVoucherCode) {
+          setApplicants((prev) =>
+            prev.map((a) =>
+              a.id === id ? { ...a, voucherCode: statusRes.generatedVoucherCode, mailed: true } : a
+            )
+          )
+          await fetchVouchersAndMeetings()
+          toast.success(
+            `Campus Ambassador approved! Voucher ${statusRes.generatedVoucherCode} auto-generated in Vouchers tab & emailed.`
+          )
+        } else {
+          toast.success(`Applicant ${id} formally APPROVED under CEO executive seal (Mustafiz Bin Jihad). Email confirmation dispatched.`)
+        }
       } else if (newStatus === 'Rejected') {
         toast.success(`Applicant ${id} marked as REJECTED under CEO executive seal.`)
       } else {
@@ -1449,7 +1461,15 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
     return matchesTier && matchesSearch
   })
 
-  const filteredApplicants = applicants.filter((a) => {
+  const isAmbassadorRecord = (a: Applicant) =>
+    String(a.trackingId || a.id || '').toUpperCase().startsWith('UYFSR-AMB-') ||
+    String(a.program || '').toLowerCase().includes('ambassador')
+
+  const studentApplicants = applicants.filter((a) => !isAmbassadorRecord(a))
+  const ambassadorApplicants = applicants.filter((a) => isAmbassadorRecord(a))
+  const pendingAmbassadorCount = ambassadorApplicants.filter((a) => a.status === 'Pending' || a.status === 'Reviewing').length
+
+  const filteredApplicants = studentApplicants.filter((a) => {
     const q = searchQuery.toLowerCase().trim()
     const matchesSearch =
       !q ||
@@ -1696,6 +1716,23 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
             <span className="text-[11px] px-1.5 py-0.2 bg-amber-100 text-amber-900 ">
               CEO Auth
             </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('ambassadors')}
+            className={`pb-3 cursor-pointer transition-colors flex items-center gap-1.5 ${
+              activeTab === 'ambassadors'
+                ? 'border-b-2 border-[#0c7866] text-[#0c7866]'
+                : 'text-[#2b2b28] hover:text-[#111111]'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>Campus Ambassadors</span>
+            {pendingAmbassadorCount > 0 && (
+              <span className="text-[10.5px] font-bold px-1.5 py-0.2 bg-[#0c7866] text-white rounded-full">
+                {pendingAmbassadorCount}
+              </span>
+            )}
           </button>
 
           {isCEO && (
@@ -2791,7 +2828,7 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                   Student Submissions and Team Registrations
                 </h3>
                 <p className="text-[14px] text-[#2b2b28] mt-1">
-                  Manage incoming student registrations and team rosters for National Youth Innovation Summit 2027 & Campus Ambassador nominations.
+                  Manage incoming NYIS 2027 student registrations, team rosters, and competition submissions.
                 </p>
               </div>
 
@@ -2837,7 +2874,6 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                 >
                   <option value="All">All Programs</option>
                   <option value="National Youth Innovation Summit 2027">National Youth Innovation Summit 2027</option>
-                  <option value="Campus Ambassador — NYIS 2027">Campus Ambassador — NYIS 2027</option>
                 </select>
 
                 <div className="w-full sm:w-64 relative">
@@ -3087,6 +3123,125 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+
+        {/* TAB 7B: CAMPUS AMBASSADORS NOMINATIONS & AUTO-VOUCHER PROVISIONING */}
+        {activeTab === 'ambassadors' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="font-serif text-2xl font-medium text-[#111111]">
+                  Campus Ambassador Nominations — NYIS 2027
+                </h3>
+                <p className="text-[14px] text-[#2b2b28] mt-1">
+                  Approving a Campus Ambassador automatically generates their referral voucher under <strong>Vouchers</strong> and emails it to them.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleFullRefresh}
+                className="px-3.5 py-2 bg-white border border-[#ecece9] hover:border-[#111111] text-[13px] text-[#111111] flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${loadingApplicants ? 'animate-spin text-[#0c7866]' : 'text-[#111111]'}`} />
+                <span>Refresh Nominations ({ambassadorApplicants.length})</span>
+              </button>
+            </div>
+
+            {ambassadorApplicants.length === 0 ? (
+              <div className="bg-white border border-[#ecece9] p-10 text-center text-[#2b2b28] text-[14px]">
+                No Campus Ambassador nominations submitted yet.
+              </div>
+            ) : (
+              <div className="bg-white border border-[#ecece9] overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[13.5px]">
+                  <thead>
+                    <tr className="bg-[#f7f7f5] border-b border-[#ecece9] text-[11.5px] uppercase tracking-wider text-[#2b2b28]">
+                      <th className="py-3 px-4">Tracking ID</th>
+                      <th className="py-3 px-4">Candidate</th>
+                      <th className="py-3 px-4">Institution</th>
+                      <th className="py-3 px-4">Auto Referral Voucher</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ecece9]">
+                    {ambassadorApplicants.map((amb) => (
+                      <tr key={amb.id} className="hover:bg-[#fafaf8] transition-colors">
+                        <td className="py-3.5 px-4 font-mono text-[12px] font-semibold text-[#064e43]">
+                          {amb.trackingId || amb.id}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-semibold text-[#111111]">{amb.name}</div>
+                          <div className="text-[12px] text-[#2b2b28]/80">{amb.email} · {amb.phone || '—'}</div>
+                        </td>
+                        <td className="py-3.5 px-4 text-[#2b2b28]">{amb.institution}</td>
+                        <td className="py-3.5 px-4">
+                          {amb.voucherCode ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(amb.voucherCode || '')
+                                sounds.playClick()
+                                toast.success(`Copied Ambassador Code: ${amb.voucherCode}`)
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#f0fdf4] border border-[#0c7866]/40 text-[#064e43] font-mono text-[12px] font-bold cursor-pointer hover:bg-[#0c7866] hover:text-white transition-colors"
+                            >
+                              <span>{amb.voucherCode}</span>
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          ) : (
+                            <span className="text-[12px] text-[#2b2b28]/60 italic">Generated on approval</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`inline-block px-2 py-0.5 text-[11px] font-bold uppercase rounded-xs ${
+                              amb.status === 'Approved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : amb.status === 'Rejected'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {amb.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedApplicantForDetail(amb)}
+                              className="px-2.5 py-1.5 bg-[#f7f7f5] hover:bg-[#ecece9] border border-[#dcdcd8] text-[#111111] text-[12px] font-medium cursor-pointer"
+                            >
+                              Inspect
+                            </button>
+                            {isCEO && amb.status !== 'Approved' && (
+                              <button
+                                type="button"
+                                onClick={() => handleStatusChange(amb.id, 'Approved')}
+                                className="px-3 py-1.5 bg-[#0c7866] hover:bg-[#064e43] text-white text-[12px] font-semibold cursor-pointer"
+                              >
+                                Approve &amp; Issue Voucher
+                              </button>
+                            )}
+                            {isCEO && amb.status !== 'Rejected' && (
+                              <button
+                                type="button"
+                                onClick={() => handleStatusChange(amb.id, 'Rejected')}
+                                className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[12px] font-medium cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 

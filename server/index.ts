@@ -1733,6 +1733,32 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     await db.insert('applications', newApp)
     globalApplications.unshift(newApp)
 
+    // If participant entered a Campus Ambassador Reference code or name, track it under Vouchers redemptions
+    if (ambassadorRef && typeof ambassadorRef === 'string' && ambassadorRef.trim()) {
+      const refClean = ambassadorRef.trim()
+      const refUpper = refClean.toUpperCase()
+      const refLower = refClean.toLowerCase()
+      await db
+        .update(
+          'vouchers',
+          (v) =>
+            v.code.toUpperCase() === refUpper ||
+            (Boolean(v.candidateName) && v.candidateName!.trim().toLowerCase() === refLower),
+          (v) => {
+            v.usedCount = (v.usedCount || 0) + 1
+            if (!Array.isArray(v.redemptions)) v.redemptions = []
+            v.redemptions.push({
+              applicantId: trackingId,
+              name: newApp.name,
+              email: newApp.email,
+              program: newApp.program,
+              usedAt: new Date().toISOString()
+            })
+          }
+        )
+        .catch(() => {})
+    }
+
     if (isGoogleDriveConfigured()) {
       await appendRowToGoogleSheet(
         [
@@ -2172,6 +2198,120 @@ app.post('/api/applications/:id/verify-payment', async (req: Request, res: Respo
   }
 })
 
+// Helper: Auto-generate Campus Ambassador Referral Voucher & email it upon CEO approval
+function isCampusAmbassadorApp(app: Application): boolean {
+  return (
+    String(app.trackingId || '').toUpperCase().startsWith('UYFSR-AMB-') ||
+    String(app.program || '').toLowerCase().includes('ambassador')
+  )
+}
+
+async function provisionCampusAmbassadorVoucher(app: Application, officer: Executive): Promise<string | null> {
+  if (!isCampusAmbassadorApp(app)) return null
+  if (app.voucherCode) return app.voucherCode
+
+  const existingVouchers = await db.get('vouchers')
+  const usedCodes = new Set(existingVouchers.map((v) => v.code.toUpperCase()))
+  const initials =
+    app.name
+      .split(/\s+/)
+      .map((w) => w.replace(/[^a-zA-Z]/g, '')[0] || '')
+      .join('')
+      .toUpperCase()
+      .slice(0, 3) || 'CA'
+
+  let code = ''
+  do {
+    code = `UYFSR-CA-${initials}-${crypto.randomInt(1000, 10000)}`
+  } while (usedCodes.has(code.toUpperCase()))
+
+  const newVoucher: Voucher = {
+    code,
+    candidateName: app.name,
+    targetRole: 'Campus Ambassador — NYIS 2027',
+    createdBy: officer.name,
+    creatorRole: officer.title || 'Chief Executive Officer',
+    discount: 'Campus Ambassador Referral',
+    maxUses: 200,
+    usedCount: 0,
+    redemptions: [],
+    createdAt: new Date().toISOString()
+  }
+
+  await db.insert('vouchers', newVoucher)
+  app.voucherCode = code
+  app.mailed = true
+  app.mailedAt = new Date().toISOString()
+  app.mailedBy = officer.name
+
+  if (app.email) {
+    const safeName = escapeHtml(app.name)
+    const safeCode = escapeHtml(code)
+    const subject = sanitizeHeader(`Campus Ambassador Appointed — Your Referral Code: ${code}`)
+    const text = [
+      `Dear ${app.name},`,
+      '',
+      `Congratulations! Your nomination as a Campus Ambassador for National Youth Innovation Summit 2027 (NYIS 2027) has been officially approved by ${officer.name} (CEO, UYFSR).`,
+      '',
+      `YOUR OFFICIAL CAMPUS AMBASSADOR REFERRAL CODE:`,
+      `    ${code}`,
+      '',
+      `Share this code with students from your institution. When they enter "${code}" in the "Campus Ambassador Reference" field during NYIS 2027 registration at https://uyfsrweb.vercel.app/#register, every registration will be automatically credited to your ambassador profile.`,
+      '',
+      `Warm regards,`,
+      `${officer.name}`,
+      `Chief Executive Officer, UYFSR`,
+      `uyfsr.org@gmail.com`
+    ].join('\n')
+
+    const html = `
+<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px 12px;background:#f7f7f5;font-family:Georgia,'Times New Roman',serif;color:#111111;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+    <tr><td align="center">
+      <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #ecece9;text-align:left;">
+        <tr>
+          <td style="background:#064e43;padding:20px 28px;color:#ffffff;">
+            <div style="font-family:monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#a7f3d0;">UYFSR · NYIS 2027 Campus Ambassador</div>
+            <div style="font-size:22px;font-weight:700;margin-top:4px;">Appointment &amp; Referral Code Issued</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px;">
+            <p style="margin:0 0 14px 0;font-size:15px;color:#2b2b28;">Dear <strong style="color:#111111;">${safeName}</strong>,</p>
+            <p style="margin:0 0 18px 0;font-size:14.5px;color:#2b2b28;line-height:1.6;">
+              Congratulations! Your nomination as a <strong>Campus Ambassador for National Youth Innovation Summit 2027 (NYIS 2027)</strong> has been officially approved by the Chief Executive Officer.
+            </p>
+            <div style="background:#f0fdf4;border:1px solid #0c7866;padding:18px;text-align:center;margin:0 0 18px 0;">
+              <div style="font-family:sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#064e43;">Official Ambassador Referral Voucher</div>
+              <div style="font-family:monospace;font-size:26px;font-weight:800;letter-spacing:0.08em;color:#111111;margin-top:6px;">${safeCode}</div>
+            </div>
+            <p style="margin:0 0 16px 0;font-family:sans-serif;font-size:13.5px;color:#2b2b28;line-height:1.6;">
+              Share this referral code with students at your institution. When they enter <strong>${safeCode}</strong> in the <em>Campus Ambassador Reference</em> field at <a href="https://uyfsrweb.vercel.app/#register" style="color:#0c7866;">uyfsrweb.vercel.app/#register</a>, their registration will be automatically credited to your Ambassador Ledger.
+            </p>
+            <p style="margin:0;font-size:13.5px;color:#2b2b28;">Warm regards,<br><strong>${escapeHtml(officer.name)}</strong><br>Chief Executive Officer, UYFSR</p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`.trim()
+
+    await sendEmail({
+      to: app.email,
+      replyTo: 'uyfsr.org@gmail.com',
+      subject,
+      text,
+      html,
+      bypassMute: true
+    }).catch((err) => console.error('[AMBASSADOR VOUCHER EMAIL ERROR]', err))
+  }
+
+  return code
+}
+
 // Update Application Status & Dispatch Email Alert (PROTECTED: Authorized Executive Access Only)
 app.post('/api/applications/:id/status', async (req: Request, res: Response) => {
   try {
@@ -2225,18 +2365,21 @@ app.post('/api/applications/:id/status', async (req: Request, res: Response) => 
     }
 
     const previousStatus = apps[appIndex].status
+    let generatedAmbassadorVoucher: string | null = null
     if (status) {
       apps[appIndex].status = status
-      // If approved by CEO, ensure payment status is recorded as paid if pending
       if (status === 'approved' && (!apps[appIndex].paymentStatus || apps[appIndex].paymentStatus === 'pending')) {
-        apps[appIndex].paymentStatus = 'paid'
+        apps[appIndex].paymentStatus = 'waived'
+      }
+      if (status === 'approved' && isCampusAmbassadorApp(apps[appIndex])) {
+        generatedAmbassadorVoucher = await provisionCampusAmbassadorVoucher(apps[appIndex], officer)
       }
     }
     if (paymentStatus) apps[appIndex].paymentStatus = paymentStatus
     apps[appIndex].updatedAt = new Date().toISOString()
     await db.set('applications', apps)
 
-    if (status && previousStatus !== status) {
+    if (status && previousStatus !== status && !generatedAmbassadorVoucher) {
       await sendStatusUpdateEmail(apps[appIndex], previousStatus).catch((err) => {
         console.error('[EMAIL ERROR] Status change email dispatch failed:', err)
       })
@@ -2244,6 +2387,7 @@ app.post('/api/applications/:id/status', async (req: Request, res: Response) => 
 
     return res.json({
       success: true,
+      generatedVoucherCode: generatedAmbassadorVoucher || undefined,
       application: apps[appIndex]
     })
   } catch (err: any) {
@@ -2573,12 +2717,18 @@ app.post('/api/submissions/:id/approve', async (req: Request, res: Response) => 
         })
       }
       apps[appIndex].status = 'approved'
+      const generatedAmbassadorVoucher = await provisionCampusAmbassadorVoucher(apps[appIndex], officer)
       apps[appIndex].updatedAt = new Date().toISOString()
       await db.set('applications', apps)
-      await sendStatusUpdateEmail(apps[appIndex], prevStatus).catch(() => null)
+      if (!generatedAmbassadorVoucher) {
+        await sendStatusUpdateEmail(apps[appIndex], prevStatus).catch(() => null)
+      }
       return res.json({
         success: true,
-        message: 'Application officially approved and ratified by CEO.'
+        generatedVoucherCode: generatedAmbassadorVoucher || undefined,
+        message: generatedAmbassadorVoucher
+          ? `Campus Ambassador approved! Referral code ${generatedAmbassadorVoucher} auto-generated & emailed.`
+          : 'Application officially approved and ratified by CEO.'
       })
     }
 
