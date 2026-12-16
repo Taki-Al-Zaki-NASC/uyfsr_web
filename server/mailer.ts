@@ -315,18 +315,18 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
  * Georgia/Erode serif typography, #0c7866 emerald accent, authentic dossier table & 3-stage pipeline.
  */
 export async function sendRegistrationEmail(app: Application) {
-  const isWaived = app.paymentStatus === 'waived' || !app.mfsTrxId
-  const paymentMethodLabel = isWaived ? 'Direct Summit Enrolment' : `${(app.mfsMethod || 'bkash').toUpperCase()}`
-  const trxLabel = isWaived ? (app.paymentAuditHash || 'Verified in Registry') : (app.mfsTrxId || 'Recorded')
+  const hasSubmissions = Boolean(app.submissions && Object.keys(app.submissions).length > 0)
+  const segmentsLabel =
+    Array.isArray(app.segments) && app.segments.length > 0 ? app.segments.join(', ') : app.category || 'General Track'
 
   const safeName = escapeHtml(app.name)
   const safeProgram = escapeHtml(app.program)
   const safeTrackingId = escapeHtml(app.trackingId)
   const safeInstitution = escapeHtml(app.institution)
   const safeCategory = escapeHtml(app.category || 'Science & Research')
+  const safeSegments = escapeHtml(segmentsLabel)
   const safePhone = escapeHtml(app.phone || 'Recorded')
-  const safePaymentMethod = escapeHtml(paymentMethodLabel)
-  const safeTrx = escapeHtml(trxLabel)
+  const safeHash = escapeHtml(app.paymentAuditHash || 'Verified')
 
   // Clean, spam-free subject line without brackets or trigger words
   const subject = sanitizeHeader(`Registration Confirmation: ${app.name} (${app.trackingId})`)
@@ -351,27 +351,28 @@ Candidate Name:      ${app.name}
 Institution:         ${app.institution}
 Registered Program:  ${app.program}
 Category / Track:    ${app.category || 'Science & Research'}
+Selected Segments:   ${segmentsLabel}
 Contact Phone:       ${app.phone || 'Recorded'}
 Registered Email:    ${app.email}
-Enrolment Mode:      ${paymentMethodLabel}
-Verification Ref:    ${trxLabel}
-Current Status:      Submitted · In Secretariat Verification Queue
+Registry Hash:       ${app.paymentAuditHash || 'Verified'}
+Current Status:      ${hasSubmissions ? 'Submitted · Stage 2 Submission Review In Progress' : 'Confirmed · Registration Complete'}
 Submission Date:     ${new Date(app.createdAt).toUTCString()}
 
 APPLICATION PROCESSING STAGES:
 --------------------------------------------------------------------------------
-[✓] STAGE 1: Enrolment Form & Details Logged (Completed)
-[⟳] STAGE 2: Central Secretariat Document & Identity Verification (In Progress)
-[ ] STAGE 3: Supplementary Intake Form & Candidate Orientation (Next Phase)
+[✓] STAGE 1: Enrolment Form & Segment Details Logged (Completed)
+${hasSubmissions ? '[⟳] STAGE 2: Academic Jury & Secretariat Review of Submitted Entries (In Progress)' : ''}
 
 OFFICIAL NOTICE:
-Upon completing document verification in Stage 2, an official confirmation and status
-update will be dispatched directly to your registered email from uyfsr.org@gmail.com.
+${
+  hasSubmissions
+    ? 'Upon completing review of your submitted entries in Stage 2, an official confirmation will be dispatched directly to your registered email from uyfsr.org@gmail.com.'
+    : 'Your registration is confirmed. Please keep your Official Tracking Reference ID and downloaded receipt for event check-in.'
+}
 
 IMPORTANT INBOX PLACEMENT ADVISORY:
 If this communication arrived in your Spam or Junk folder, please click "Report Not Spam"
-and save uyfsr.org@gmail.com to your address book to guarantee all subsequent Stage 2
-verification clearances, interview calls, and orientation documents reach your Primary Inbox.
+and save uyfsr.org@gmail.com to your address book so all official updates reach your Primary Inbox.
 
 CENTRAL SECRETARIAT CONTACT:
 - Official Correspondence: uyfsr.org@gmail.com
@@ -488,8 +489,10 @@ CENTRAL SECRETARIAT CONTACT:
                       </tr>
                     </table>
 
-                    <!-- Stage 2: In Progress -->
-                    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 12px;">
+                    ${
+                      hasSubmissions
+                        ? `<!-- Stage 2: In Progress (Only for Segments with Submissions) -->
+                    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
                       <tr>
                         <td width="28" valign="top">
                           <div style="width: 22px; height: 22px; border-radius: 50%; background-color: #111111; color: #ffffff; text-align: center; line-height: 22px; font-size: 12px; font-weight: bold;">
@@ -498,33 +501,16 @@ CENTRAL SECRETARIAT CONTACT:
                         </td>
                         <td style="padding-left: 10px;">
                           <div style="font-family: 'Erode', Georgia, serif; font-size: 14px; font-weight: 600; color: #111111;">
-                            Stage 2: Central Secretariat Document & Identity Verification
+                            Stage 2: Academic Jury &amp; Secretariat Entry Review
                           </div>
                           <div style="font-family: 'Erode', Georgia, serif; font-size: 12.5px; color: #0c7866; font-weight: 500;">
-                            Status: In Progress (Reviewing institutional affiliation)
+                            Status: In Progress (Reviewing submitted files &amp; entries)
                           </div>
                         </td>
                       </tr>
-                    </table>
-
-                    <!-- Stage 3: Upcoming -->
-                    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
-                      <tr>
-                        <td width="28" valign="top">
-                          <div style="width: 22px; height: 22px; border-radius: 50%; background-color: #ecece9; color: #2b2b28; text-align: center; line-height: 22px; font-size: 11px; font-weight: bold;">
-                            3
-                          </div>
-                        </td>
-                        <td style="padding-left: 10px;">
-                          <div style="font-family: 'Erode', Georgia, serif; font-size: 14px; font-weight: 500; color: #2b2b28;">
-                            Stage 3: Supplementary Intake Form & Candidate Orientation
-                          </div>
-                          <div style="font-family: 'Erode', Georgia, serif; font-size: 12.5px; color: #666662;">
-                            Status: Scheduled upon Stage 2 verification
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
+                    </table>`
+                        : ''
+                    }
                   </td>
                 </tr>
               </table>
@@ -553,17 +539,17 @@ CENTRAL SECRETARIAT CONTACT:
                   <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #111111;">${safeCategory}</td>
                 </tr>
                 <tr>
+                  <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #2b2b28; font-weight: 500;">Selected Segments</td>
+                  <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #111111; font-weight: 600;">${safeSegments}</td>
+                </tr>
+                <tr>
                   <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #2b2b28; font-weight: 500;">Registered Phone</td>
                   <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #111111; font-family: ui-monospace, Consolas, monospace;">${safePhone}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #2b2b28; font-weight: 500;">Payment Method</td>
-                  <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #0c7866; font-weight: 600;">${safePaymentMethod}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #2b2b28; font-weight: 500;">Transaction ID (TrxID)</td>
+                  <td style="padding: 10px 0; border-bottom: 1px solid #ecece9; color: #2b2b28; font-weight: 500;">Registry Hash</td>
                   <td style="padding: 10px 0; border-bottom: 1px solid #ecece9;">
-                    <code style="font-family: ui-monospace, Consolas, monospace; background-color: #f7f7f5; border: 1px solid #ecece9; padding: 2px 7px; font-size: 13px; font-weight: 700; color: #111111;">${safeTrx}</code>
+                    <code style="font-family: ui-monospace, Consolas, monospace; background-color: #f7f7f5; border: 1px solid #ecece9; padding: 2px 7px; font-size: 13px; font-weight: 700; color: #111111;">${safeHash}</code>
                   </td>
                 </tr>
                 <tr>

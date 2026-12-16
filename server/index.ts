@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit'
 import crypto from 'crypto'
 import { get as blobGet, put as blobPut } from '@vercel/blob'
 import { db, Executive, Application, StudentSubmission, Voucher, Message, Meeting, SiteContent } from './db.js'
-import { isGoogleDriveConfigured, uploadToGoogleDrive } from './drive.js'
+import { isGoogleDriveConfigured, uploadToGoogleDrive, appendRowToGoogleSheet } from './drive.js'
 import { scrapeFacebookFeed } from './scraper.js'
 import {
   sendRegistrationEmail,
@@ -1721,7 +1721,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       paymentAmount: 0,
       paymentAuditHash,
       paymentProofImage: paymentProofImage ? String(paymentProofImage).trim() : undefined,
-      status: 'submitted',
+      status: hasAnySubmission ? 'submitted' : 'approved',
       paymentStatus: 'waived',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
@@ -1729,6 +1729,41 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
 
     await db.insert('applications', newApp)
     globalApplications.unshift(newApp)
+
+    if (isGoogleDriveConfigured()) {
+      await appendRowToGoogleSheet(
+        [
+          'Tracking ID',
+          'Submitted At',
+          'Participant Name',
+          'Email',
+          'Phone',
+          'Institution',
+          'Category',
+          'Class',
+          'Segments',
+          'Team Name',
+          'Teammates',
+          'Ambassador Ref',
+          'Status'
+        ],
+        [
+          newApp.trackingId,
+          newApp.createdAt,
+          newApp.name,
+          newApp.email,
+          newApp.phone || '',
+          newApp.institution,
+          newApp.category || '',
+          newApp.studentClass || '',
+          (newApp.segments || []).join(' | '),
+          newApp.teamName || '',
+          newApp.teamMembers || '',
+          newApp.referredBy || '',
+          newApp.status
+        ]
+      ).catch(() => {})
+    }
 
     // Trigger Automated Email Dispatch to applicant
     await sendRegistrationEmail(newApp).catch((err) => {
@@ -1869,6 +1904,20 @@ app.get('/api/track/:trackingId', async (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Tracking ID not found in UYFSR registry.' })
   }
 
+  const appHasSubmissions = Boolean(appItem.submissions && Object.keys(appItem.submissions).length > 0)
+  const pipeline = [
+    { step: 1, title: 'Enrolment Form & Segment Details Logged', status: 'completed' },
+    ...(appHasSubmissions
+      ? [
+          {
+            step: 2,
+            title: 'Academic Jury & Secretariat Entry Review',
+            status: appItem.status === 'submitted' ? 'in_progress' : 'completed'
+          }
+        ]
+      : [])
+  ]
+
   // Return public tracking info without exposing sensitive internal notes
   return res.json({
     success: true,
@@ -1881,19 +1930,7 @@ app.get('/api/track/:trackingId', async (req: Request, res: Response) => {
       paymentStatus: appItem.paymentStatus,
       createdAt: appItem.createdAt
     },
-    pipeline: [
-      { step: 1, title: 'Application & Payment Logged', status: 'completed' },
-      {
-        step: 2,
-        title: 'Central Secretariat Document Verification',
-        status: appItem.status === 'submitted' ? 'in_progress' : 'completed'
-      },
-      {
-        step: 3,
-        title: 'Supplementary Intake Form & Orientation',
-        status: appItem.status === 'approved' ? 'completed' : 'upcoming'
-      }
-    ],
+    pipeline,
     officialNotice: 'Updates are dispatched directly from uyfsr.org@gmail.com.'
   })
 })

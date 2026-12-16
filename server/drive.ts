@@ -64,3 +64,23 @@ export async function backupDatabaseToGoogleDrive(jsonText: string): Promise<boo
     return false
   }
 }
+
+export async function appendRowToGoogleSheet(headers: string[], row: (string | number)[]): Promise<boolean> {
+  const webhook = process.env.GOOGLE_DRIVE_WEBHOOK_URL
+  if (!webhook) return false
+  try {
+    const res = await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'sync_sheet',
+        headers,
+        row
+      }),
+      redirect: 'follow'
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}

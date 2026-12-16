@@ -1294,12 +1294,16 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
               <div className="text-[13.5px] text-[#2b2b28] space-y-2">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#0c7866] shrink-0" />
-                  <span><strong>Stage 1 Complete:</strong> Participant details &amp; segment submissions logged.</span>
+                  <span>
+                    <strong>Stage 1 Complete:</strong> Participant details{receiptData?.submittedEntries?.length ? ' & segment submissions' : ''} logged. Registration confirmed!
+                  </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#2b2b28]/60 shrink-0" />
-                  <span><strong>Stage 2 Upcoming:</strong> Academic Secretariat review &amp; event check-in schedule dispatch.</span>
-                </div>
+                {receiptData?.submittedEntries && receiptData.submittedEntries.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#2b2b28]/60 shrink-0" />
+                    <span><strong>Stage 2 In Progress:</strong> Academic Jury &amp; Secretariat review of your submitted entries.</span>
+                  </div>
+                )}
               </div>
             </div>
 

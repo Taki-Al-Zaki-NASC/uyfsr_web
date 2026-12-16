@@ -61,6 +61,31 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (payload.action === 'sync_sheet') {
+      var sheetName = 'UYFSR_NYIS_2027_Registrations';
+      var files = root.getFilesByName(sheetName);
+      var ss;
+      if (files.hasNext()) {
+        ss = SpreadsheetApp.open(files.next());
+      } else {
+        ss = SpreadsheetApp.create(sheetName);
+        var createdFile = DriveApp.getFileById(ss.getId());
+        root.addFile(createdFile);
+        DriveApp.getRootFolder().removeFile(createdFile);
+      }
+      var sheet = ss.getSheets()[0];
+      if (sheet.getLastRow() === 0 && payload.headers) {
+        sheet.appendRow(payload.headers);
+        sheet.getRange(1, 1, 1, payload.headers.length).setFontWeight('bold');
+      }
+      if (payload.row) {
+        sheet.appendRow(payload.row);
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ success: true, sheetUrl: ss.getUrl() })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     return ContentService.createTextOutput(
       JSON.stringify({ success: false, error: 'Unknown action' })
     ).setMimeType(ContentService.MimeType.JSON);
