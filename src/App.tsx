@@ -9,6 +9,7 @@ import { HowItWorks } from './components/HowItWorks'
 import { Partners } from './components/Partners'
 import { AboutUs } from './components/AboutUs'
 import { FAQ } from './components/FAQ'
+import { HumanVerificationGate, isHumanSessionVerified } from './components/HumanVerificationGate'
 
 // High-Performance Dynamic Imports & Code Splitting (Reduces initial bundle by >65%)
 const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })))
@@ -94,6 +95,7 @@ export function App() {
   const [currentOfficer, setCurrentOfficer] = useState<string | null>(initial.officer)
   const [donateModalOpen, setDonateModalOpen] = useState(false)
   const [siteContent, setSiteContent] = useState<SiteContentData | null>(null)
+  const [humanVerified, setHumanVerified] = useState<boolean>(() => isHumanSessionVerified())
 
   useEffect(() => {
     apiGetSiteContent()
@@ -271,6 +273,11 @@ export function App() {
       mutObserver.disconnect()
     }
   }, [currentOfficer, pageView])
+
+  // Human Verification Gate on initial site load (once per session)
+  if (!humanVerified) {
+    return <HumanVerificationGate onVerified={() => setHumanVerified(true)} />
+  }
 
   // VIEW 1: Active Executive Dashboard (Dedicated Workspace Screen)
   if (pageView === 'dashboard' && currentOfficer) {
