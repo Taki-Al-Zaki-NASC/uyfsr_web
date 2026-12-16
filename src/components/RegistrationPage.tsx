@@ -46,8 +46,6 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     name: '',
     email: '',
     phone: '',
-    city: '',
-    detailedAddress: '',
     institution: '',
     program: 'National Youth Innovation Summit 2027',
     participantCategory: 'Higher Secondary Category (Classes 11–University)',
@@ -279,18 +277,6 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       return
     }
 
-    if (!formData.city.trim()) {
-      sounds.playClick()
-      toast.error('Please enter your City / District.')
-      return
-    }
-
-    if (!formData.detailedAddress.trim() || formData.detailedAddress.trim().length < 5) {
-      sounds.playClick()
-      toast.error('Please enter your Detailed Address (House / Road / Area).')
-      return
-    }
-
     if (isNyisSelected && !formData.studentClass.trim()) {
       sounds.playClick()
       toast.error('Please select your specific Class / Academic Level (Mandatory).')
@@ -413,8 +399,6 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
         email: formData.email.trim(),
         emailVerificationToken,
         phone: phoneValidation.normalized,
-        city: formData.city.trim(),
-        detailedAddress: formData.detailedAddress.trim(),
         institution: formData.institution.trim() || 'Independent Scholar',
         program: formData.program,
         category: isNyisSelected ? formData.participantCategory : undefined,
@@ -707,36 +691,6 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                       placeholder="e.g. Adamjee Cantonment College"
                       value={formData.institution}
                       onChange={(e) => setFormData({ ...formData, institution: e.target.value })}
-                      className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
-                      City / District *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Dhaka, Chattogram, Rajshahi"
-                      value={formData.city}
-                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                      className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
-                      Detailed Address *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="House / Road / Area / Thana"
-                      value={formData.detailedAddress}
-                      onChange={(e) => setFormData({ ...formData, detailedAddress: e.target.value })}
                       className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
                     />
                   </div>

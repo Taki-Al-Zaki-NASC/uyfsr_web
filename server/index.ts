@@ -110,6 +110,51 @@ const generalApiLimiter = rateLimit({
 app.use('/api', generalApiLimiter)
 
 // ==========================================
+// GOOGLE DRIVE IMAGE PROXY (CORS/Cookie-Free <img> Rendering)
+// ==========================================
+app.get('/api/drive-image/:fileId', async (req: Request, res: Response) => {
+  try {
+    const fileId = String(req.params.fileId || '').trim()
+    if (!/^[a-zA-Z0-9_-]{10,80}$/.test(fileId)) {
+      return res.status(400).send('Invalid Drive file ID')
+    }
+
+    const candidates = [
+      `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1600`,
+      `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1600`,
+      `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`
+    ]
+
+    for (const targetUrl of candidates) {
+      try {
+        const upstream = await fetch(targetUrl, {
+          redirect: 'follow',
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; UYFSR-Portal/1.0)'
+          }
+        })
+        if (!upstream.ok) continue
+        const contentType = (upstream.headers.get('content-type') || '').toLowerCase()
+        if (!contentType.startsWith('image/')) continue
+        const arrayBuf = await upstream.arrayBuffer()
+        if (arrayBuf.byteLength === 0) continue
+
+        res.setHeader('Content-Type', contentType)
+        res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400')
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+        return res.status(200).send(Buffer.from(arrayBuf))
+      } catch {
+        // Try next candidate URL
+      }
+    }
+
+    return res.status(404).send('Image not available')
+  } catch {
+    return res.status(500).send('Failed to load Drive image')
+  }
+})
+
+// ==========================================
 // CRYPTOGRAPHIC SESSION TOKEN STORE & HELPERS
 // ==========================================
 const SESSION_SECRET = process.env.SESSION_SECRET || 'uyfsr_production_secure_hmac_2026_nasck_secret'
@@ -1587,6 +1632,7 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
           mimeType: mime,
           base64: match[2]
         })
+        if (driveRes?.fileId) return `/api/drive-image/${encodeURIComponent(driveRes.fileId)}`
         if (driveRes?.url) return driveRes.url
       }
       if (process.env.BLOB_READ_WRITE_TOKEN) {
@@ -1956,7 +2002,11 @@ app.post('/api/ambassadors/apply', publicFormLimiter, async (req: Request, res: 
           mimeType: mime,
           base64: photoMatch[2]
         }).catch(() => null)
-        if (driveRes?.url) storedPhotoUrl = driveRes.url
+        if (driveRes?.fileId) {
+          storedPhotoUrl = `/api/drive-image/${encodeURIComponent(driveRes.fileId)}`
+        } else if (driveRes?.url) {
+          storedPhotoUrl = driveRes.url
+        }
       }
       if (storedPhotoUrl.startsWith('data:image/') && process.env.BLOB_READ_WRITE_TOKEN) {
         const imgBuffer = Buffer.from(photoMatch[2], 'base64')

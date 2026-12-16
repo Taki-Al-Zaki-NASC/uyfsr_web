@@ -88,8 +88,15 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
 
   const resolveSecureSrc = (raw?: string) => {
     if (!raw) return ''
+    // Proxy Google Drive image URLs through our first-party endpoint to avoid browser cookie/CORS blocks
+    if (/drive\.google\.com|drive\.usercontent\.google\.com/i.test(raw)) {
+      const idMatch = raw.match(/[?&]id=([a-zA-Z0-9_-]{10,80})/) || raw.match(/\/d\/([a-zA-Z0-9_-]{10,80})/)
+      if (idMatch?.[1]) {
+        return `/api/drive-image/${encodeURIComponent(idMatch[1])}`
+      }
+    }
     const authToken = typeof window !== 'undefined' ? localStorage.getItem('uyfsr_auth_token') || '' : ''
-    if (raw.startsWith('/api/') && authToken) {
+    if (raw.startsWith('/api/') && !raw.startsWith('/api/drive-image/') && authToken) {
       return `${raw}${raw.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}`
     }
     return raw

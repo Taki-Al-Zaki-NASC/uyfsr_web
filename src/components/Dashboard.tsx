@@ -3176,12 +3176,18 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                             {amb.submissions?.ambassadorPhoto && (() => {
                               const tok = typeof window !== 'undefined' ? localStorage.getItem('uyfsr_auth_token') || '' : ''
                               const rawSrc = amb.submissions.ambassadorPhoto
-                              const src = rawSrc.startsWith('/api/') && tok ? `${rawSrc}?token=${encodeURIComponent(tok)}` : rawSrc
+                              let src = rawSrc
+                              if (/drive\.google\.com|drive\.usercontent\.google\.com/i.test(rawSrc)) {
+                                const idMatch = rawSrc.match(/[?&]id=([a-zA-Z0-9_-]{10,80})/) || rawSrc.match(/\/d\/([a-zA-Z0-9_-]{10,80})/)
+                                if (idMatch?.[1]) src = `/api/drive-image/${encodeURIComponent(idMatch[1])}`
+                              } else if (rawSrc.startsWith('/api/') && !rawSrc.startsWith('/api/drive-image/') && tok) {
+                                src = `${rawSrc}${rawSrc.includes('?') ? '&' : '?'}token=${encodeURIComponent(tok)}`
+                              }
                               return (
                                 <img
                                   src={src}
                                   alt={amb.name}
-                                  className="w-9 h-9 rounded-full object-cover object-top border border-[#dcdcd8] shrink-0"
+                                  className="w-9 h-9 rounded-full object-cover object-top border border-[#dcdcd8] shrink-0 bg-[#f7f7f5]"
                                 />
                               )
                             })()}
