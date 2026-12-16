@@ -23,7 +23,8 @@ import {
   Trash2,
   Edit3,
   Globe,
-  Download
+  Download,
+  FileSpreadsheet
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { sounds } from '../lib/audio'
@@ -647,16 +648,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   }
 
-  const handleExportApplicantsCsv = () => {
-    if (filteredApplicants.length === 0) {
-      toast.error('No participant records to export.')
-      return
-    }
-    sounds.playClick()
-    const escapeCsv = (val: unknown) => {
-      const str = val === undefined || val === null ? '' : String(val)
-      return `"${str.replace(/"/g, '""')}"`
-    }
+  const buildApplicantExportMatrix = () => {
     const headers = [
       'Tracking ID',
       'Submitted Date',
@@ -670,43 +662,65 @@ export const Dashboard: React.FC<DashboardProps> = ({
       'Selected Segments',
       'Team Name',
       'Team Members',
-      'MFS Method',
-      'Sender Number',
-      'Transaction ID (TrxID)',
-      'Amount (BDT)',
-      'Payment Status',
-      'Verified By',
+      'Submitted Entries',
       'Audit Hash',
-      'Voucher Code',
-      'Referred By',
       'Enrolment Status',
       'Mailed'
     ]
-    const rows = filteredApplicants.map((a) => [
-      a.trackingId || a.id,
-      a.date,
-      a.name,
-      a.email || '',
-      a.phone || a.mfsPhone || '',
-      a.institution,
-      a.program,
-      a.category || '',
-      a.studentClass || '',
-      Array.isArray(a.segments) ? a.segments.join(' | ') : '',
-      a.teamName || '',
-      a.teamMembers || '',
-      a.mfsMethod || '',
-      a.mfsPhone || '',
-      a.mfsTrxId || '',
-      a.paymentAmount ?? '',
-      a.paymentStatus || 'pending_verification',
-      a.mfsVerifiedBy || '',
-      a.paymentAuditHash || '',
-      a.voucherCode || '',
-      a.referredBy || '',
-      a.status,
-      a.mailed ? 'Yes' : 'No'
-    ])
+    const rows = filteredApplicants.map((a) => {
+      const subSummary: string[] = []
+      if (a.submissions?.wallMagazineImage) {
+        subSummary.push(`Wall Magazine${a.submissions.wallMagazineCaption ? `: ${a.submissions.wallMagazineCaption}` : ''}`)
+      }
+      if (a.submissions?.photographyImage) {
+        subSummary.push(`Photography (${a.submissions.photographyDevice || 'Mobile/DSLR'})`)
+      }
+      if (a.submissions?.scifiStoryTitle || a.submissions?.scifiStoryText) {
+        subSummary.push(`Sci-Fi Story${a.submissions.scifiStoryTitle ? `: ${a.submissions.scifiStoryTitle}` : ''}`)
+      }
+      if (a.submissions?.projectTitle) {
+        subSummary.push(`Project: ${a.submissions.projectTitle}`)
+      }
+      if (a.submissions?.researchPaperTitle || a.submissions?.researchPaperFileName) {
+        subSummary.push(
+          `Research: ${a.submissions.researchPaperTitle || ''}${
+            a.submissions.researchPaperFileName ? ` (${a.submissions.researchPaperFileName})` : ''
+          }`.trim()
+        )
+      }
+      return [
+        a.trackingId || a.id,
+        a.date,
+        a.name,
+        a.email || '',
+        a.phone || a.mfsPhone || '',
+        a.institution,
+        a.program,
+        a.category || '',
+        a.studentClass || '',
+        Array.isArray(a.segments) ? a.segments.join(' | ') : '',
+        a.teamName || '',
+        a.teamMembers || '',
+        subSummary.join(' ; '),
+        a.paymentAuditHash || '',
+        a.status,
+        a.mailed ? 'Yes' : 'No'
+      ]
+    })
+    return { headers, rows }
+  }
+
+  const handleExportApplicantsCsv = () => {
+    if (filteredApplicants.length === 0) {
+      toast.error('No participant records to export.')
+      return
+    }
+    sounds.playClick()
+    const escapeCsv = (val: unknown) => {
+      const str = val === undefined || val === null ? '' : String(val)
+      return `"${str.replace(/"/g, '""')}"`
+    }
+    const { headers, rows } = buildApplicantExportMatrix()
     const csvContent =
       '\uFEFF' +
       [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\r\n')
@@ -720,7 +734,35 @@ export const Dashboard: React.FC<DashboardProps> = ({
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
     sounds.playSuccess()
-    toast.success(`Exported ${filteredApplicants.length} participant record(s) to CSV!`)
+    toast.success(`Exported ${filteredApplicants.length} participant record(s) to CSV (Google Sheets / Excel ready)!`)
+  }
+
+  const handleOpenInGoogleSheets = async () => {
+    if (filteredApplicants.length === 0) {
+      toast.error('No participant records to open in Google Sheets.')
+      return
+    }
+    sounds.playClick()
+    const cleanCell = (val: unknown) =>
+      (val === undefined || val === null ? '' : String(val)).replace(/[\t\r\n]+/g, ' ').trim()
+    const { headers, rows } = buildApplicantExportMatrix()
+    const tsvContent = [
+      headers.map(cleanCell).join('\t'),
+      ...rows.map((r) => r.map(cleanCell).join('\t'))
+    ].join('\n')
+
+    try {
+      await navigator.clipboard.writeText(tsvContent)
+      window.open('https://docs.google.com/spreadsheets/create', '_blank', 'noopener,noreferrer')
+      sounds.playSuccess()
+      toast.success(
+        `Copied ${filteredApplicants.length} rows! In the new Google Sheet, press Ctrl+V (or Cmd+V) to paste the full table.`
+      )
+    } catch {
+      handleExportApplicantsCsv()
+      window.open('https://docs.google.com/spreadsheets/create', '_blank', 'noopener,noreferrer')
+      toast.info('CSV downloaded! In Google Sheets, click File → Import → Upload to open it.')
+    }
   }
 
   // Fetch real applications from central backend server
@@ -2794,6 +2836,16 @@ Dhaka, Bangladesh · Official Email: uyfsr.org@gmail.com`
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export CSV ({filteredApplicants.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenInGoogleSheets}
+                  className="px-3 py-2 bg-[#137333] hover:bg-[#0d5927] text-white text-[13px] font-medium flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors shadow-2xs"
+                  title="Copy table and open directly in a new Google Sheet"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Open in Google Sheets</span>
                 </button>
 
                 <select
