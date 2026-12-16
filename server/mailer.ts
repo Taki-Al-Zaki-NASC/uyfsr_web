@@ -617,7 +617,8 @@ CENTRAL SECRETARIAT CONTACT:
     replyTo: OFFICIAL_EMAIL,
     subject,
     text,
-    html
+    html,
+    bypassMute: true
   })
 }
 
@@ -1059,7 +1060,8 @@ Dhaka, Bangladesh · Science, research, and reform by youth.
     replyTo: OFFICIAL_EMAIL,
     subject,
     text,
-    html
+    html,
+    bypassMute: true
   })
 }
 

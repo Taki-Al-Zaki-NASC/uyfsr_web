@@ -1721,8 +1721,11 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       paymentAmount: 0,
       paymentAuditHash,
       paymentProofImage: paymentProofImage ? String(paymentProofImage).trim() : undefined,
-      status: hasAnySubmission ? 'submitted' : 'approved',
+      status: hasAnySubmission ? 'under_review' : 'approved',
       paymentStatus: 'waived',
+      mailed: !hasAnySubmission,
+      mailedAt: !hasAnySubmission ? new Date().toISOString() : undefined,
+      mailedBy: !hasAnySubmission ? 'Automated Secretariat' : undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     }
@@ -1765,17 +1768,22 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
       ).catch(() => {})
     }
 
-    // Trigger Automated Email Dispatch to applicant
-    await sendRegistrationEmail(newApp).catch((err) => {
-      console.error('[EMAIL DISPATCH ERROR] Failed to send registration email:', err)
-    })
+    // Auto-dispatch Registration Confirmation email ONLY for non-submission segments.
+    // Submission-based segments stay in "Reviewing" (under_review) so executives can review & email manually.
+    if (!hasAnySubmission) {
+      await sendRegistrationEmail(newApp).catch((err) => {
+        console.error('[EMAIL DISPATCH ERROR] Failed to send registration email:', err)
+      })
+    }
 
     return res.status(201).json({
       success: true,
       trackingId,
       paymentAuditHash,
       application: newApp,
-      message: `Registration confirmed! Tracking ID ${trackingId} has been logged in the UYFSR registry.`
+      message: hasAnySubmission
+        ? `Submission logged for review! Tracking ID ${trackingId} is now in Reviewing status.`
+        : `Registration confirmed! Tracking ID ${trackingId} & confirmation email dispatched.`
     })
   } catch (err: any) {
     if (err?.code === 'DUPLICATE_EMAIL_REGISTRATION') {
