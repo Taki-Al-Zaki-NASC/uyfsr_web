@@ -1221,12 +1221,184 @@ app.post('/api/payments/verify-trx', publicFormLimiter, async (req: Request, res
   }
 })
 
-// Register Student / Cohort Applicant (Rate Limited, Sanitized & Strict bKash/Nagad Verification)
+// Stateless HMAC-SHA256 Token Helpers for Serverless-Safe Email OTP Verification
+function signEmailOtpPayload(payload: Record<string, any>): string {
+  const b64 = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(b64).digest('base64url')
+  return `${b64}.${sig}`
+}
+
+function verifyEmailOtpPayload<T = Record<string, any>>(token?: string): T | null {
+  if (!token || typeof token !== 'string') return null
+  const parts = token.split('.')
+  if (parts.length !== 2) return null
+  const [b64, sig] = parts
+  if (!b64 || !sig) return null
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(b64).digest('base64url')
+  if (sig.length !== expected.length) return null
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'))
+    if (!parsed.exp || Date.now() > parsed.exp) return null
+    return parsed as T
+  } catch {
+    return null
+  }
+}
+
+// Send 6-Digit Email Verification OTP for NYIS 2027 Registration
+app.post('/api/register/send-otp', publicFormLimiter, async (req: Request, res: Response) => {
+  try {
+    const { email, name, program } = req.body || {}
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!cleanEmail || !emailRegex.test(cleanEmail) || cleanEmail.length > 120) {
+      return res.status(400).json({ error: 'Please enter a valid email address first.' })
+    }
+
+    const cleanProgram = (program || 'National Youth Innovation Summit 2027').trim().slice(0, 150)
+    const existingApps = await db.get('applications')
+    const dup = existingApps.find(
+      (a) =>
+        a.email.toLowerCase() === cleanEmail &&
+        a.program.toLowerCase() === cleanProgram.toLowerCase() &&
+        a.status !== 'rejected'
+    )
+    if (dup) {
+      return res.status(409).json({
+        error: `This email (${cleanEmail}) is already registered for "${cleanProgram}" (Tracking ID: ${dup.trackingId}).`
+      })
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000))
+    const otpHash = crypto.createHash('sha256').update(`${cleanEmail}:${otp}`).digest('hex')
+    const otpChallenge = signEmailOtpPayload({
+      type: 'reg_otp_challenge',
+      email: cleanEmail,
+      otpHash,
+      exp: Date.now() + 10 * 60 * 1000 // Valid 10 minutes
+    })
+
+    const safeCandidate = escapeHtml(typeof name === 'string' && name.trim() ? name.trim() : 'Participant')
+    const subject = sanitizeHeader(`UYFSR Verification Code: ${otp}`)
+    const text = [
+      `Dear ${typeof name === 'string' && name.trim() ? name.trim() : 'Participant'},`,
+      '',
+      `Your 6-digit email verification code for National Youth Innovation Summit 2027 (NYIS 2027) is:`,
+      '',
+      `    ${otp}`,
+      '',
+      `This code is valid for 10 minutes. Enter it on the UYFSR registration page to verify your email address.`,
+      '',
+      `If you did not request this code, you may safely ignore this email.`,
+      '',
+      `United Youth Forum of Science and Research (UYFSR)`,
+      `Official Secretariat: uyfsr.org@gmail.com`
+    ].join('\n')
+
+    const html = `
+<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px 12px;background:#f7f7f5;font-family:Georgia,'Times New Roman',serif;color:#111111;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+    <tr><td align="center">
+      <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:540px;background:#ffffff;border:1px solid #ecece9;text-align:left;">
+        <tr>
+          <td style="background:#064e43;padding:18px 26px;color:#ffffff;">
+            <div style="font-family:monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#a7f3d0;">UYFSR · NYIS 2027 Registration</div>
+            <div style="font-size:21px;font-weight:700;margin-top:4px;">Email Verification Code</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:26px;">
+            <p style="margin:0 0 14px 0;font-size:15px;color:#2b2b28;">Dear <strong style="color:#111111;">${safeCandidate}</strong>,</p>
+            <p style="margin:0 0 18px 0;font-size:14.5px;color:#2b2b28;line-height:1.6;">
+              Please enter the 6-digit verification code below on the registration page to confirm your email address for <strong>National Youth Innovation Summit 2027</strong>:
+            </p>
+            <div style="background:#f0fdf4;border:1px solid #0c7866;padding:18px;text-align:center;margin:0 0 18px 0;">
+              <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:0.25em;color:#064e43;">${otp}</div>
+              <div style="font-family:sans-serif;font-size:12px;color:#2b2b28;margin-top:6px;">Valid for 10 minutes</div>
+            </div>
+            <p style="margin:0;font-family:sans-serif;font-size:12.5px;color:#6b7280;line-height:1.5;">
+              If you did not initiate this registration, you can ignore this message.
+            </p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`.trim()
+
+    const mailRes = await sendEmail({
+      to: cleanEmail,
+      subject,
+      text,
+      html,
+      bypassMute: true
+    })
+
+    if (!mailRes.success) {
+      return res.status(500).json({ error: 'Unable to send verification email right now. Please try again in a moment.' })
+    }
+
+    return res.json({
+      success: true,
+      otpChallenge,
+      message: `Verification code sent to ${cleanEmail}. Please check your Inbox or Spam folder.`
+    })
+  } catch (err: any) {
+    console.error('[OTP SEND ERROR]', err)
+    return res.status(500).json({ error: 'Failed to send verification code.' })
+  }
+})
+
+// Verify 6-Digit Email OTP and issue signed emailVerificationToken
+app.post('/api/register/verify-otp', publicFormLimiter, async (req: Request, res: Response) => {
+  try {
+    const { email, otp, otpChallenge } = req.body || {}
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
+    const cleanOtp = typeof otp === 'string' ? otp.replace(/\D/g, '').trim() : ''
+
+    if (!cleanEmail || cleanOtp.length !== 6) {
+      return res.status(400).json({ error: 'Please enter the exact 6-digit verification code sent to your email.' })
+    }
+
+    const challenge = verifyEmailOtpPayload<{ type: string; email: string; otpHash: string; exp: number }>(otpChallenge)
+    if (!challenge || challenge.type !== 'reg_otp_challenge' || challenge.email !== cleanEmail) {
+      return res.status(400).json({ error: 'Verification code has expired or does not match this email. Please request a new code.' })
+    }
+
+    const providedHash = crypto.createHash('sha256').update(`${cleanEmail}:${cleanOtp}`).digest('hex')
+    if (providedHash.length !== challenge.otpHash.length || !crypto.timingSafeEqual(Buffer.from(providedHash), Buffer.from(challenge.otpHash))) {
+      return res.status(400).json({ error: 'Incorrect 6-digit verification code. Please check your email and try again.' })
+    }
+
+    const emailVerificationToken = signEmailOtpPayload({
+      type: 'reg_email_verified',
+      email: cleanEmail,
+      exp: Date.now() + 30 * 60 * 1000 // Valid 30 minutes to complete form
+    })
+
+    return res.json({
+      success: true,
+      verified: true,
+      email: cleanEmail,
+      emailVerificationToken,
+      message: 'Email address verified successfully!'
+    })
+  } catch {
+    return res.status(500).json({ error: 'Failed to verify code.' })
+  }
+})
+
+// Register Student / Cohort Applicant (Rate Limited, Sanitized & Email OTP Verified)
 app.post('/api/register', publicFormLimiter, async (req: Request, res: Response) => {
   try {
     const {
       name,
       email,
+      emailVerificationToken,
       phone,
       institution,
       program,
@@ -1257,6 +1429,14 @@ app.post('/api/register', publicFormLimiter, async (req: Request, res: Response)
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(cleanEmail) || cleanEmail.length > 120) {
       return res.status(400).json({ error: 'Please enter a valid email address (name@domain.com).' })
+    }
+
+    // Strict Email OTP Verification Check
+    const verifiedToken = verifyEmailOtpPayload<{ type: string; email: string; exp: number }>(emailVerificationToken)
+    if (!verifiedToken || verifiedToken.type !== 'reg_email_verified' || verifiedToken.email !== cleanEmail) {
+      return res.status(400).json({
+        error: 'Please verify your email address with the 6-digit verification code before completing registration.'
+      })
     }
 
     // Strict BD Phone Validation

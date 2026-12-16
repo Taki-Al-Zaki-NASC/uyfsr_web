@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   ArrowLeft,
   CheckCircle2,
@@ -16,12 +16,18 @@ import {
   FileText,
   Camera,
   Cpu,
-  Newspaper
+  Newspaper,
+  MailCheck
 } from 'lucide-react'
 import { sounds } from '../lib/audio'
 import confetti from 'canvas-confetti'
 import { toast } from 'sonner'
-import { apiRegisterStudent, type SegmentSubmissions } from '../lib/api'
+import {
+  apiRegisterStudent,
+  apiSendRegistrationOtp,
+  apiVerifyRegistrationOtp,
+  type SegmentSubmissions
+} from '../lib/api'
 import { isValidBdPhone, isValidEmail, isValidName } from '../lib/validation'
 import { compressImageFile } from '../lib/imageUtils'
 import { NYIS_2027_EVENT } from '../data/nyis2027'
@@ -69,6 +75,86 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
   const [serverTrackingId, setServerTrackingId] = useState('')
   const [auditHash, setAuditHash] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Email OTP verification states
+  const [otpChallenge, setOtpChallenge] = useState('')
+  const [otpInput, setOtpInput] = useState('')
+  const [emailVerificationToken, setEmailVerificationToken] = useState('')
+  const [verifiedEmail, setVerifiedEmail] = useState('')
+  const [sendingOtp, setSendingOtp] = useState(false)
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
+  const [otpCooldown, setOtpCooldown] = useState(0)
+
+  const isEmailVerified =
+    Boolean(emailVerificationToken) &&
+    verifiedEmail.toLowerCase() === formData.email.trim().toLowerCase() &&
+    formData.email.trim().length > 0
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev > 0 ? prev - 1 : 0))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [otpCooldown])
+
+  const handleSendEmailOtp = async () => {
+    if (!isValidEmail(formData.email)) {
+      sounds.playClick()
+      toast.error('Please enter a valid email address first (e.g. name@gmail.com).')
+      return
+    }
+    setSendingOtp(true)
+    sounds.playClick()
+    try {
+      const res = await apiSendRegistrationOtp({
+        email: formData.email.trim(),
+        name: formData.name.trim() || undefined,
+        program: formData.program
+      })
+      setOtpChallenge(res.otpChallenge)
+      setOtpInput('')
+      setEmailVerificationToken('')
+      setVerifiedEmail('')
+      setOtpCooldown(60)
+      sounds.playSuccess()
+      toast.success(res.message || '6-digit verification code sent! Check your Inbox or Spam folder.')
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to send verification code.')
+    } finally {
+      setSendingOtp(false)
+    }
+  }
+
+  const handleVerifyEmailOtp = async () => {
+    const cleanCode = otpInput.replace(/\D/g, '').trim()
+    if (cleanCode.length !== 6) {
+      sounds.playClick()
+      toast.error('Please enter the 6-digit verification code sent to your email.')
+      return
+    }
+    if (!otpChallenge) {
+      toast.error('Please click "Send Code" first.')
+      return
+    }
+    setVerifyingOtp(true)
+    sounds.playClick()
+    try {
+      const res = await apiVerifyRegistrationOtp({
+        email: formData.email.trim(),
+        otp: cleanCode,
+        otpChallenge
+      })
+      setEmailVerificationToken(res.emailVerificationToken)
+      setVerifiedEmail(res.email)
+      sounds.playSuccess()
+      toast.success('Email verified successfully!')
+    } catch (err: any) {
+      toast.error(err?.message || 'Incorrect verification code. Please try again.')
+    } finally {
+      setVerifyingOtp(false)
+    }
+  }
 
   const isNyisSelected = formData.program === 'National Youth Innovation Summit 2027'
   const teamSegmentNames = NYIS_2027_EVENT.segments.filter((s) => s.type === 'Team').map((s) => s.title)
@@ -122,6 +208,12 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
     if (!isValidEmail(formData.email)) {
       sounds.playClick()
       toast.error('Please enter a valid email address (e.g. name@domain.com).')
+      return
+    }
+
+    if (!isEmailVerified) {
+      sounds.playClick()
+      toast.error('Please verify your email address with the 6-digit code before submitting.')
       return
     }
 
@@ -235,6 +327,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
       const res = await apiRegisterStudent({
         name: formData.name.trim(),
         email: formData.email.trim(),
+        emailVerificationToken,
         phone: phoneValidation.normalized,
         institution: formData.institution.trim() || 'Independent Scholar',
         program: formData.program,
@@ -402,21 +495,89 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onBackToHome
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[14px] font-medium text-[#111111] mb-1.5">
-                      Email address *
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      placeholder="student@school.edu"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border border-[#ecece9] text-[#111111] focus:border-[#111111] outline-none"
-                    />
+                  <div className="sm:col-span-2">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="block text-[14px] font-medium text-[#111111]">
+                        Email address *
+                      </label>
+                      {isEmailVerified ? (
+                        <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#064e43] bg-[#0c7866]/15 px-2 py-0.5">
+                          <MailCheck className="w-3.5 h-3.5 text-[#0c7866]" />
+                          <span>Email Verified</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11.5px] text-[#2b2b28]/75">Verification required</span>
+                      )}
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="email"
+                        required
+                        placeholder="student@gmail.com"
+                        value={formData.email}
+                        onChange={(e) => {
+                          const nextEmail = e.target.value
+                          setFormData({ ...formData, email: nextEmail })
+                          if (nextEmail.trim().toLowerCase() !== verifiedEmail.toLowerCase()) {
+                            setEmailVerificationToken('')
+                            setVerifiedEmail('')
+                            setOtpChallenge('')
+                            setOtpInput('')
+                          }
+                        }}
+                        className={`flex-1 px-3.5 py-2.5 text-[14px] bg-[#f7f7f5] border text-[#111111] outline-none ${
+                          isEmailVerified
+                            ? 'border-[#0c7866] bg-[#0c7866]/5'
+                            : 'border-[#ecece9] focus:border-[#111111]'
+                        }`}
+                      />
+                      {!isEmailVerified && (
+                        <button
+                          type="button"
+                          onClick={handleSendEmailOtp}
+                          disabled={sendingOtp || otpCooldown > 0}
+                          className="w-full sm:w-auto px-4 py-2.5 bg-[#111111] hover:bg-[#0c7866] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {sendingOtp
+                            ? 'Sending...'
+                            : otpCooldown > 0
+                            ? `Resend (${otpCooldown}s)`
+                            : otpChallenge
+                            ? 'Resend Code'
+                            : 'Send Verification Code'}
+                        </button>
+                      )}
+                    </div>
+
+                    {otpChallenge && !isEmailVerified && (
+                      <div className="mt-2.5 p-3.5 bg-[#f0fdf4] border border-[#0c7866]/40 space-y-2">
+                        <div className="text-[12px] text-[#064e43] font-medium">
+                          Enter the 6-digit code sent from <strong>uyfsr.org@gmail.com</strong> (check Inbox or Spam folder):
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            placeholder="Enter 6-digit code"
+                            value={otpInput}
+                            onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            className="flex-1 px-3 py-2 text-[14px] font-mono tracking-[0.2em] bg-white border border-[#0c7866]/50 text-[#111111] focus:border-[#0c7866] outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleVerifyEmailOtp}
+                            disabled={verifyingOtp || otpInput.length !== 6}
+                            className="w-full sm:w-auto px-4 py-2 bg-[#0c7866] hover:bg-[#064e43] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                          >
+                            {verifyingOtp ? 'Verifying...' : 'Verify Email'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  <div>
+                  <div className="sm:col-span-2">
                     <div className="flex justify-between items-center mb-1.5">
                       <label className="text-[14px] font-medium text-[#111111]">
                         Contact phone number *

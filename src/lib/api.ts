@@ -277,9 +277,50 @@ export async function apiVerifyPaymentTrx(payload: {
   }
 }
 
+export async function apiSendRegistrationOtp(payload: {
+  email: string
+  name?: string
+  program?: string
+}) {
+  const res = await fetch(`${BASE_URL}/register/send-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  const data = await res.json().catch(() => ({ error: 'Failed to send verification code.' }))
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to send verification code.')
+  }
+  return data as { success: boolean; otpChallenge: string; message: string }
+}
+
+export async function apiVerifyRegistrationOtp(payload: {
+  email: string
+  otp: string
+  otpChallenge: string
+}) {
+  const res = await fetch(`${BASE_URL}/register/verify-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  const data = await res.json().catch(() => ({ error: 'Verification failed.' }))
+  if (!res.ok) {
+    throw new Error(data.error || 'Verification failed.')
+  }
+  return data as {
+    success: boolean
+    verified: boolean
+    email: string
+    emailVerificationToken: string
+    message: string
+  }
+}
+
 export async function apiRegisterStudent(payload: {
   name: string
   email: string
+  emailVerificationToken?: string
   phone?: string
   institution: string
   program: string
